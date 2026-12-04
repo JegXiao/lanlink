@@ -1,5 +1,7 @@
 name: Release APK
 
+# Tags are only for Android/APK releases.
+# PC-only or docs-only changes go to main without a tag or release.
 on:
   push:
     tags:

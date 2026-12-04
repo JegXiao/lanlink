@@ -83,7 +83,9 @@ gradlew.bat assembleDebug      # Windows
 
 ## 发布
 
-`VERSION` 是唯一版本源。推送与 `VERSION` 一致的 tag（如 `v1.0.0`）会触发 `.github/workflows/release.yml`，用固定 release keystore 构建签名 APK，并把 `LanLink-<version>.apk` 发布到 Releases。CI 使用的 keystore 与密码只存在于 GitHub Secrets，不进入仓库。
+`VERSION` 是唯一版本源。只有 **Android 代码变化，或确实需要新 APK** 时，才升 `VERSION` 并推送与之一致的 tag（如 `v1.1.0`）。tag 会触发 `.github/workflows/release.yml`，用固定 release keystore 构建签名 APK，并把 `LanLink-<version>.apk` 发布到 Releases。CI 使用的 keystore 与密码只存在于 GitHub Secrets，不进入仓库。
+
+**只改 `pc/` 或文档时：直接提交并 push `main`，不升 `VERSION`、不打 tag、不产生 APK Release。** 电脑端功能以 `main` 分支源码为准。
 
 首次从本地 debug 包切换到 release 签名包需要卸载一次；之后保持同一 keystore / alias，即可覆盖升级。
 
@@ -181,7 +183,9 @@ Output: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 ## Release
 
-`VERSION` is the single version source. Pushing a tag that matches it (for example `v1.0.0`) triggers `.github/workflows/release.yml`, which builds a signed APK with the fixed release keystore and publishes `LanLink-<version>.apk` to Releases. The CI keystore and passwords live only in GitHub Secrets and are never committed.
+`VERSION` is the single version source. Bump it and push a matching tag (for example `v1.1.0`) only when **Android code changes or a new APK is actually needed**. The tag triggers `.github/workflows/release.yml`, which builds a signed APK with the fixed release keystore and publishes `LanLink-<version>.apk` to Releases. The CI keystore and passwords live only in GitHub Secrets and are never committed.
+
+**PC-only or docs-only changes: commit and push `main` only — do not bump `VERSION`, do not tag, and do not create an APK Release.** The PC side is distributed from the `main` branch source.
 
 Switching from a local debug build to the release-signed build requires one uninstall; after that, keeping the same keystore/alias allows in-place upgrades.
 
