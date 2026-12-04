@@ -33,6 +33,7 @@ python app.py --console
 | `firewall.py` | 一键添加 Windows 防火墙规则 |
 | `autostart.py` | HKCU 开机自启 |
 | `adb_watch.py` | 后台读取 SDK adb，面板显示无线调试设备 |
+| `adb_pair.py` | 无线调试二维码/配对码配对、mDNS 扫描与 `adb connect` |
 | `panel/` | 本机面板（二维码、设备、历史、拖拽发送） |
 
 ## 运行时数据
@@ -58,9 +59,14 @@ Windows 11 默认菜单可能收起了旧式菜单项，需要先点“显示更
 
 ## 开发辅助：无线调试
 
-面板底部的“开发辅助 · 无线调试”每 4 秒读取一次 Android SDK 的 `adb devices -l`，只列出无线调试设备（mDNS 或 `IP:端口`），显示型号、状态和序列号。它和 LanLink 的配对、剪贴板、文件传输互不影响。
+面板底部的“开发辅助”区域与 Android Studio 的无线调试配合使用，和 LanLink 的配对、剪贴板、文件传输互不影响：
 
-优先使用 Android SDK 的 `platform-tools/adb.exe`，避免 PATH 里版本不同的 adb 重启 adb server、影响 Android Studio 的调试连接。找不到 adb 时，检查 SDK 的 platform-tools 是否安装。
+- **二维码配对**：点“生成配对二维码”，在手机“无线调试 → 使用二维码配对设备”中扫描。二维码由 SDK 的 `adb pair --qr` 生成；首次使用可能弹出 Windows 防火墙授权，请允许 adb。
+- **配对码**：在手机“使用配对码配对设备”弹窗里读取 IP、配对端口和 6 位码，填入面板后配对。成功后会自动通过 mDNS 查找连接端口；找不到时用“扫描局域网”或手动填入手机无线调试主页面上的 IP + 连接端口。
+- **扫描 / 连接**：扫描使用 mDNS（`zeroconf`）并合并 adb 已知的 `IP:端口`；也可以手动输入 IP 和连接端口后点“连接”。
+- **已连接**：每 4 秒读取一次 Android SDK 的 `adb devices -l`，显示型号、状态和序列号。
+
+优先使用 Android SDK 的 `platform-tools/adb.exe`，避免 PATH 里版本不同的 adb 重启 adb server、影响 Android Studio 的调试连接。找不到 adb 时，检查 SDK 的 platform-tools 是否安装；依赖变更后重新执行 `pip install -r requirements.txt`。
 
 ## 说明
 

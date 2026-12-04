@@ -13,6 +13,7 @@
 - 二维码配对：手机直连电脑的局域网 IP，绕开 mDNS、组播与广播，电脑开着 TUN 也不影响。
 - token 鉴权；电脑只接受当前局域网网段与本机请求，数据不经过任何云端。
 - 手机前台服务常驻、断线指数退避重连；手机和平板可同时连接。
+- 电脑端附带开发辅助：无线调试二维码/配对码、mDNS + IP/端口扫描和已连接设备；与 LanLink 传输互不影响。
 
 ## 快速开始
 
@@ -111,6 +112,7 @@ VERSION   版本单一源头
 - QR pairing: the phone connects directly to the PC's LAN IP, so mDNS, multicast, and broadcast are not involved, and a TUN on the PC does not interfere.
 - Token authentication; the PC only accepts requests from the current LAN subnet and localhost. Nothing goes through a cloud service.
 - A foreground service keeps the phone connected, reconnects with exponential backoff, and supports phone and tablet at the same time.
+- The PC side also includes a wireless-debugging helper: QR/pair-code pairing, mDNS plus IP/port discovery, and a connected-device list. It is independent of LanLink's own transfer features.
 
 ## Quick Start
 

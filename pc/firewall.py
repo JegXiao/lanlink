@@ -7,6 +7,7 @@ import time
 import winreg
 
 RULE_NAME = "LanLink"
+ADB_RULE_NAME = "LanLinkADB"
 CREATE_NO_WINDOW = 0x08000000
 log = logging.getLogger("lanlink.firewall")
 
@@ -53,6 +54,46 @@ def rule_exists() -> bool:
         return proc.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def adb_rule_exists() -> bool:
+    try:
+        proc = subprocess.run(
+            [_netsh, "advfirewall", "firewall", "show", "rule", f"name={ADB_RULE_NAME}"],
+            capture_output=True,
+            timeout=6,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ensure_adb_rule(adb_path: str | None) -> tuple[bool, str]:
+    """Allow the SDK adb to receive QR-pairing/mDNS traffic."""
+    if not adb_path:
+        return False, "未找到 adb"
+    if adb_rule_exists():
+        return True, "adb 防火墙规则已存在"
+    args = (
+        "advfirewall firewall add rule "
+        f'name="{ADB_RULE_NAME}" dir=in action=allow program="{adb_path}" '
+        "enable=yes profile=any"
+    )
+    try:
+        rc = ctypes.windll.shell32.ShellExecuteW(
+            None, "runas", _netsh, args, None, 0
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("adb elevation failed: %s", exc)
+        return False, str(exc)
+    if rc <= 32:
+        return False, f"ShellExecuteW={rc} (UAC cancelled?)"
+    for _ in range(8):
+        time.sleep(0.6)
+        if adb_rule_exists():
+            return True, "已添加 adb 防火墙规则"
+    return True, "已请求管理员权限；如未生效请到 Windows 防火墙检查"
 
 
 def port_allowed(port: int) -> bool:

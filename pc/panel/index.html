@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LanLink 面板</title>
-<link rel="stylesheet" href="/panel/style.css?v=3">
+<link rel="stylesheet" href="/panel/style.css?v=4">
 </head>
 <body>
 <header>
@@ -110,8 +110,57 @@
   </section>
 
   <section class="card dev">
+    <h2>开发辅助 · 无线调试配对</h2>
+
+    <div class="dev-block">
+      <h3>二维码配对</h3>
+      <div class="dev-actions">
+        <button class="ghost small" id="adbQrStart">生成配对二维码</button>
+        <button class="ghost small" id="adbQrStop" hidden>取消</button>
+      </div>
+      <div class="dev-qr" id="adbQrWrap" hidden>
+        <img id="adbQr" alt="无线调试配对二维码">
+      </div>
+      <p class="meta" id="adbQrStatus">生成后，在手机“无线调试 → 使用二维码配对设备”中扫描。</p>
+      <p class="hint">首次生成若弹出 Windows 防火墙授权，请允许 adb，否则手机无法回连。</p>
+    </div>
+
+    <div class="dev-block">
+      <h3>配对码</h3>
+      <div class="dev-grid">
+        <input id="adbPairHost" placeholder="手机 IP" inputmode="decimal">
+        <input id="adbPairPort" placeholder="配对端口" inputmode="numeric">
+        <input id="adbPairCode" placeholder="6 位配对码" inputmode="numeric" maxlength="6">
+      </div>
+      <div class="dev-actions">
+        <button class="ghost small" id="adbPairBtn">配对并连接</button>
+      </div>
+      <p class="meta" id="adbPairStatus"></p>
+      <p class="hint">配对端口在手机“使用配对码配对设备”弹窗里；连接端口在无线调试主页面。</p>
+    </div>
+
+    <div class="dev-block">
+      <div class="card-head">
+        <h3>扫描局域网</h3>
+        <button class="ghost small" id="adbScanBtn">扫描</button>
+      </div>
+      <ul id="adbServices" class="list adb"></ul>
+      <p class="empty" id="adbServicesEmpty">尚未扫描</p>
+      <div class="dev-grid two">
+        <input id="adbConnectHost" placeholder="手机 IP">
+        <input id="adbConnectPort" placeholder="连接端口">
+      </div>
+      <div class="dev-actions">
+        <button class="ghost small" id="adbConnectBtn">连接</button>
+      </div>
+      <p class="meta" id="adbConnectStatus"></p>
+      <p class="hint">扫描基于 mDNS，并合并 adb 已知的 IP:端口；未发现时可手动填写手机无线调试页的 IP 和连接端口。</p>
+    </div>
+  </section>
+
+  <section class="card dev">
     <div class="card-head">
-      <h2>开发辅助 · 无线调试 <span class="count" id="adbCount">0</span></h2>
+      <h2>开发辅助 · 已连接 <span class="count" id="adbCount">0</span></h2>
       <button class="ghost small" id="refreshAdb">刷新</button>
     </div>
     <ul id="adbDevices" class="list adb"></ul>
@@ -121,6 +170,6 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
-<script src="/panel/app.js?v=3"></script>
+<script src="/panel/app.js?v=4"></script>
 </body>
 </html>

@@ -196,6 +196,163 @@ function renderWirelessDebug(info) {
   $("adbInfo").title = info.adb_path || "";
 }
 
+function renderAdbPairing(info) {
+  info = info || {};
+  const status = info.status || "idle";
+  const wrap = $("adbQrWrap");
+  const img = $("adbQr");
+  const start = $("adbQrStart");
+  const stop = $("adbQrStop");
+  const statusEl = $("adbQrStatus");
+  const active = status === "starting" || status === "waiting";
+
+  if (active && info.has_qr) {
+    wrap.hidden = false;
+    if (img.dataset.key !== String(info.started_at || "")) {
+      img.dataset.key = String(info.started_at || "");
+      img.src = `/api/adb/qr.png?t=${Date.now()}`;
+    }
+    stop.hidden = false;
+    start.textContent = "重新生成二维码";
+  } else {
+    wrap.hidden = true;
+    stop.hidden = true;
+    start.textContent = "生成配对二维码";
+  }
+
+  if (status === "starting") {
+    statusEl.textContent = "正在生成二维码…";
+  } else if (status === "waiting") {
+    statusEl.textContent = "等待手机扫描二维码";
+  } else if (status === "paired") {
+    statusEl.textContent = "配对成功，正在刷新设备列表";
+  } else if (status === "failed") {
+    statusEl.textContent = "配对失败：" + (info.message || "未知错误");
+  } else if (status === "stopped") {
+    statusEl.textContent = "已取消";
+  } else {
+    statusEl.textContent = "生成后，在手机“无线调试 → 使用二维码配对设备”中扫描。";
+  }
+}
+
+const ADB_SERVICE_KIND = { connect: "连接服务", pairing: "配对服务" };
+
+function adbServiceConnected(service) {
+  const devices = state?.wireless_debug?.devices || [];
+  const target = `${service.host}:${service.port}`;
+  return devices.some((device) =>
+    device.state === "device" && (
+      device.serial === target ||
+      (service.serial && device.serial.includes(service.serial))
+    )
+  );
+}
+
+function renderAdbServices(services) {
+  const list = $("adbServices");
+  list.replaceChildren();
+  for (const service of services) {
+    const li = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "service-row";
+    const info = document.createElement("div");
+    info.className = "info";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = service.given_name || service.model || service.name;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `${ADB_SERVICE_KIND[service.kind] || service.kind} · ${service.host}:${service.port}`;
+    info.append(name, meta);
+    const extra = [
+      service.serial,
+      service.model,
+      service.api ? `API ${service.api}` : "",
+    ].filter(Boolean).join(" · ");
+    if (extra) {
+      const serial = document.createElement("div");
+      serial.className = "serial";
+      serial.textContent = extra;
+      info.append(serial);
+    }
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const button = document.createElement("button");
+    button.className = "ghost small";
+    if (service.kind === "connect") {
+      const connected = adbServiceConnected(service);
+      button.textContent = connected ? "已连接" : "连接";
+      button.disabled = connected;
+      if (!connected) {
+        button.addEventListener("click", () => connectAdb(service.host, service.port));
+      }
+    } else {
+      button.textContent = "填入";
+      button.addEventListener("click", () => {
+        $("adbPairHost").value = service.host;
+        $("adbPairPort").value = String(service.port);
+        $("adbPairStatus").textContent = "已填入配对端口，请输入手机上的 6 位配对码";
+        $("adbPairCode").focus();
+      });
+    }
+    actions.append(button);
+    row.append(info, actions);
+    li.append(row);
+    list.append(li);
+  }
+  $("adbServicesEmpty").hidden = services.length > 0;
+  if (!services.length) {
+    $("adbServicesEmpty").textContent = "未发现无线调试服务";
+  }
+}
+
+async function scanAdb() {
+  const button = $("adbScanBtn");
+  const empty = $("adbServicesEmpty");
+  button.disabled = true;
+  empty.hidden = false;
+  empty.textContent = "正在扫描 mDNS…";
+  $("adbServices").replaceChildren();
+  try {
+    const res = await postJson("/api/adb/scan");
+    const services = Array.isArray(res.services) ? res.services : [];
+    renderAdbServices(services);
+    if (res.message && !services.length) {
+      empty.hidden = false;
+      empty.textContent = res.message;
+    }
+    const pairing = services.find((item) => item.kind === "pairing");
+    if (pairing) {
+      if (!$("adbPairHost").value) $("adbPairHost").value = pairing.host;
+      if (!$("adbPairPort").value) $("adbPairPort").value = String(pairing.port);
+    }
+    const connect = services.find((item) => item.kind === "connect");
+    if (connect) {
+      if (!$("adbConnectHost").value) $("adbConnectHost").value = connect.host;
+      if (!$("adbConnectPort").value) $("adbConnectPort").value = String(connect.port);
+    }
+  } catch (err) {
+    empty.hidden = false;
+    empty.textContent = "扫描失败：" + err.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function connectAdb(host, port) {
+  const status = $("adbConnectStatus");
+  status.textContent = `正在连接 ${host}:${port}…`;
+  try {
+    const res = await postJson("/api/adb/connect", { host, port });
+    status.textContent = res.message || (res.ok ? "连接成功" : "连接失败");
+    toast(res.ok ? "连接成功" : "连接失败");
+    if (res.ok) loadState();
+  } catch (err) {
+    status.textContent = "连接失败：" + err.message;
+    toast("连接失败：" + err.message);
+  }
+}
+
 function renderState(data) {
   state = data;
   $("version").textContent = "v" + data.version;
@@ -239,6 +396,7 @@ function renderState(data) {
   renderHistory(data.history);
   renderReceived(data.received);
   renderWirelessDebug(data.wireless_debug || {});
+  renderAdbPairing(data.wireless_pairing || {});
 }
 
 async function loadState() {
@@ -364,6 +522,69 @@ $("refreshAdb").addEventListener("click", async () => {
   } catch (err) {
     toast("刷新失败：" + err.message);
   }
+});
+
+$("adbScanBtn").addEventListener("click", scanAdb);
+
+$("adbQrStart").addEventListener("click", async () => {
+  $("adbQrStatus").textContent = "正在生成二维码…";
+  try {
+    const res = await postJson("/api/adb/qr/start");
+    if (res.status === "failed") toast(res.message || "生成二维码失败");
+    else toast("二维码已生成");
+    loadState();
+  } catch (err) {
+    $("adbQrStatus").textContent = "生成失败：" + err.message;
+    toast("生成失败：" + err.message);
+  }
+});
+
+$("adbQrStop").addEventListener("click", async () => {
+  try {
+    await postJson("/api/adb/qr/stop");
+    toast("已取消二维码配对");
+    loadState();
+  } catch (err) {
+    toast("取消失败：" + err.message);
+  }
+});
+
+$("adbPairBtn").addEventListener("click", async () => {
+  const host = $("adbPairHost").value.trim();
+  const port = Number.parseInt($("adbPairPort").value, 10);
+  const code = $("adbPairCode").value.trim();
+  const status = $("adbPairStatus");
+  if (!host || !Number.isInteger(port) || !/^\d{6}$/.test(code)) {
+    status.textContent = "请填写手机 IP、配对端口和 6 位配对码";
+    return;
+  }
+  status.textContent = "正在配对…";
+  $("adbPairBtn").disabled = true;
+  try {
+    const res = await postJson("/api/adb/pair", { host, port, code });
+    status.textContent = res.message || (res.ok ? "配对成功" : "配对失败");
+    toast(res.ok ? "配对成功" : "配对失败");
+    if (res.ok) {
+      $("adbPairCode").value = "";
+      loadState();
+      scanAdb();
+    }
+  } catch (err) {
+    status.textContent = "配对失败：" + err.message;
+    toast("配对失败：" + err.message);
+  } finally {
+    $("adbPairBtn").disabled = false;
+  }
+});
+
+$("adbConnectBtn").addEventListener("click", () => {
+  const host = $("adbConnectHost").value.trim();
+  const port = Number.parseInt($("adbConnectPort").value, 10);
+  if (!host || !Number.isInteger(port)) {
+    $("adbConnectStatus").textContent = "请填写手机 IP 和连接端口";
+    return;
+  }
+  connectAdb(host, port);
 });
 
 const drop = $("drop");

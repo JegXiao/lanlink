@@ -21,6 +21,7 @@ import winerror
 
 import config
 import notify
+from adb_pair import AdbPairingManager
 from clipboard import ClipboardWatcher
 from server import AppState, add_history, create_app
 from tray import run_tray
@@ -116,6 +117,7 @@ def main() -> int:
 
     state = AppState(cfg=cfg)
     state.adb_monitor.start()
+    state.adb_pairing = AdbPairingManager(on_paired=state.adb_monitor.refresh)
     state.watcher = ClipboardWatcher(make_on_change(state))
     app = create_app(state)
 
@@ -160,6 +162,8 @@ def main() -> int:
         stopped.set()
         state.watcher.stop()
         state.adb_monitor.stop()
+        if state.adb_pairing:
+            state.adb_pairing.stop()
         server.should_exit = True
         log.info("shutdown requested")
 

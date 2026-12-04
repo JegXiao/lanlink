@@ -81,6 +81,7 @@ button {
   font-size: 13px; color: #0b0e14; background: var(--accent); font-weight: 600;
 }
 button:hover { filter: brightness(1.08); }
+button:disabled { opacity: .55; cursor: default; filter: none; }
 button.ghost {
   background: #242a35; color: var(--text); border: 1px solid var(--line);
   font-weight: 500;
@@ -140,7 +141,30 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .adb .badge.ok { color: var(--accent-2); }
 .adb .badge.bad { color: var(--danger); }
 .adb .badge.warn { color: #ffc857; }
+.dev h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.dev-block + .dev-block {
+  border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px;
+}
+.dev-grid {
+  display: grid; grid-template-columns: 1.1fr .9fr .9fr; gap: 8px;
+}
+.dev-grid.two { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.dev-grid input { min-width: 0; }
+.dev-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.dev-qr {
+  display: grid; place-items: center; background: #fff;
+  border-radius: 10px; padding: 8px; margin-top: 10px;
+}
+.dev-qr img {
+  width: 100%; max-width: 220px; display: block;
+  image-rendering: pixelated;
+}
+.dev .card-head { margin-bottom: 0; }
+.dev .service-row { display: flex; align-items: center; gap: 8px; }
+.dev .service-row .info { flex: 1; min-width: 0; }
+.dev .service-row .actions { flex: 0 0 auto; }
 @media (max-width: 620px) {
   body { padding: 16px 12px 32px; }
   main { grid-template-columns: 1fr; }
+  .dev-grid, .dev-grid.two { grid-template-columns: 1fr; }
 }

@@ -26,6 +26,7 @@ import files
 import firewall
 import netinfo
 import notify
+from adb_pair import AdbPairingManager, connect as adb_connect, discover_services, pair_with_code
 from adb_watch import AdbMonitor
 from clipboard import ClipboardWatcher, text_hash
 
@@ -57,6 +58,17 @@ class ContextMenuIn(BaseModel):
 
 class DeviceNameIn(BaseModel):
     name: str
+
+
+class AdbPairIn(BaseModel):
+    host: str
+    port: int
+    code: str
+
+
+class AdbConnectIn(BaseModel):
+    host: str
+    port: int
 
 
 class PairIn(BaseModel):
@@ -143,6 +155,7 @@ class AppState:
     pair_attempts: dict[str, list[float]] = field(default_factory=dict)
     started_at: float = field(default_factory=time.time)
     adb_monitor: AdbMonitor = field(default_factory=AdbMonitor)
+    adb_pairing: AdbPairingManager | None = None
 
 
 def add_history(state: AppState, text: str, origin: str) -> None:
@@ -237,6 +250,7 @@ def state_snapshot(state: AppState) -> dict:
         "history": history_snapshot(state),
         "received": files.received_files(Path(state.cfg.receive_dir)),
         "wireless_debug": state.adb_monitor.snapshot(),
+        "wireless_pairing": state.adb_pairing.snapshot() if state.adb_pairing else {},
         "started_at": state.started_at,
     }
 
@@ -324,6 +338,63 @@ def create_app(state: AppState) -> FastAPI:
         require_local(state, request)
         state.adb_monitor.refresh()
         return {"ok": True}
+
+    @app.post("/api/adb/qr/start")
+    async def api_adb_qr_start(request: Request):
+        require_local(state, request)
+        if state.adb_pairing is None:
+            raise HTTPException(status_code=503, detail="adb pairing unavailable")
+        return state.adb_pairing.start_qr()
+
+    @app.get("/api/adb/qr/status")
+    async def api_adb_qr_status(request: Request):
+        require_local(state, request)
+        if state.adb_pairing is None:
+            return {"status": "idle", "message": "", "has_qr": False}
+        return state.adb_pairing.snapshot()
+
+    @app.get("/api/adb/qr.png")
+    async def api_adb_qr_png(request: Request):
+        require_local(state, request)
+        image = state.adb_pairing.qr_png() if state.adb_pairing else None
+        if image is None:
+            raise HTTPException(status_code=404, detail="qr not ready")
+        return Response(
+            content=image,
+            media_type="image/png",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/adb/qr/stop")
+    async def api_adb_qr_stop(request: Request):
+        require_local(state, request)
+        if state.adb_pairing:
+            state.adb_pairing.stop()
+        return {"ok": True}
+
+    @app.post("/api/adb/pair")
+    async def api_adb_pair(payload: AdbPairIn, request: Request):
+        require_local(state, request)
+        result = await asyncio.to_thread(
+            pair_with_code, payload.host, payload.port, payload.code
+        )
+        state.adb_monitor.refresh()
+        return result
+
+    @app.post("/api/adb/connect")
+    async def api_adb_connect(payload: AdbConnectIn, request: Request):
+        require_local(state, request)
+        result = await asyncio.to_thread(
+            adb_connect, payload.host, payload.port
+        )
+        state.adb_monitor.refresh()
+        return result
+
+    @app.post("/api/adb/scan")
+    async def api_adb_scan(request: Request):
+        require_local(state, request)
+        services, error = await asyncio.to_thread(discover_services, 4.0)
+        return {"ok": not bool(error), "services": services, "message": error}
 
     @app.get("/api/qr.png")
     async def api_qr(request: Request):
