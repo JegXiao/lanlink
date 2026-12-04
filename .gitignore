@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Runtime data (must never be committed)
+config.json
+*.log
+.pair.json
+
+# Android / Gradle
+.idea/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/release/
+*.iml
+
+# Local editor / backup files
+*.bak-*
+
+# Signing material
+*.keystore
+*.jks
+keystore.properties
+
+# Local build tooling / outputs
+.tools/
+dist/
+android/.kotlin/
+*.apk

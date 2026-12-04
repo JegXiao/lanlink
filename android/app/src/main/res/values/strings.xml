@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LanLink</string>
+    <string name="tile_send_clip">发送剪贴板</string>
+    <string name="widget_send_clip">发送\n剪贴板</string>
+</resources>

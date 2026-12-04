@@ -1,0 +1,6 @@
+# AGP will combine all keep rule files in src/main/keepRules and pass them to R8.
+#
+# AGP 9.1+ repackages classes into an unnamed package by default. R8 merging
+# Kotlin collection classes then breaks package-private inheritance and the
+# release build crashes at startup with IllegalAccessError. Disable repackaging.
+-dontrepackage

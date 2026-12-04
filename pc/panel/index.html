@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanLink 面板</title>
+<link rel="stylesheet" href="/panel/style.css?v=3">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">L</div>
+    <div>
+      <h1>LanLink</h1>
+      <p class="sub">局域网剪贴板与文件互传 · <span id="version">—</span></p>
+    </div>
+  </div>
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <span id="statusText">正在读取状态…</span>
+  </div>
+</header>
+
+<main>
+  <section class="card pair">
+    <h2>配对</h2>
+    <div class="qr-wrap">
+      <img id="qr" alt="配对二维码">
+      <div class="qr-empty" id="qrEmpty">未找到局域网地址</div>
+    </div>
+    <p class="hint">手机 App → 连接 → 扫码。只支持同一 Wi-Fi 或手机热点。</p>
+    <div class="pair-code">
+      <div>
+        <div class="meta">手动配对码</div>
+        <strong id="pairCode">------</strong>
+      </div>
+      <button class="ghost small" id="regenPairCode">换一个</button>
+    </div>
+    <p class="hint">手机不方便扫码时，手动输入 IP、端口和这个 6 位码。</p>
+    <div class="uri-row">
+      <input id="pairUri" readonly>
+      <button class="ghost" id="copyUri">复制</button>
+    </div>
+    <p class="meta"><span id="lanInfo">—</span></p>
+    <div class="warn" id="firewallWarn" hidden>
+      防火墙可能拦截手机连接。
+      <button class="ghost small" id="addFirewall">添加规则</button>
+    </div>
+  </section>
+
+  <section class="card devices">
+    <h2>已连接设备 <span class="count" id="deviceCount">0</span></h2>
+    <ul id="devices" class="list"></ul>
+    <p class="empty" id="devicesEmpty">还没有设备连接</p>
+  </section>
+
+  <section class="card clipboard">
+    <div class="card-head">
+      <h2>剪贴板</h2>
+      <div class="head-actions">
+        <button class="ghost small" id="toggleHistory">显示传输记录</button>
+        <label class="switch">
+          <input type="checkbox" id="pauseToggle">
+          <span>暂停同步</span>
+        </label>
+      </div>
+    </div>
+    <ul id="history" class="list history" hidden></ul>
+    <p class="empty" id="historyEmpty">复制一段文字试试</p>
+  </section>
+
+  <section class="card send">
+    <h2>发送文件到手机</h2>
+    <div class="drop" id="drop">
+      <p>把文件拖到这里，或 <button class="link" id="pickFile">选择文件</button></p>
+      <input type="file" id="fileInput" hidden multiple>
+    </div>
+    <div class="row">
+      <label for="target">目标</label>
+      <select id="target"><option value="all">全部已连接设备</option></select>
+    </div>
+    <div class="progress" id="sendProgress" hidden><div id="sendBar"></div></div>
+    <ul id="sendResult" class="list"></ul>
+  </section>
+
+  <section class="card inbox">
+    <div class="card-head">
+      <h2>收件箱</h2>
+      <button class="ghost small" id="openFolder">打开文件夹</button>
+    </div>
+    <p class="meta" id="receiveDir"></p>
+    <ul id="received" class="list"></ul>
+    <p class="empty" id="receivedEmpty">还没有收到文件</p>
+  </section>
+
+  <section class="card settings">
+    <h2>设置</h2>
+    <div class="row">
+      <label for="deviceName">电脑显示名</label>
+      <input id="deviceName" maxlength="40" placeholder="例如：书房电脑">
+      <button class="ghost small" id="saveDeviceName">保存</button>
+    </div>
+    <label class="check"><input type="checkbox" id="autoStart"> 开机自启</label>
+    <label class="check"><input type="checkbox" id="contextMenu"> 资源管理器右键菜单</label>
+    <div class="row">
+      <span>配对 token</span>
+      <button class="ghost small danger" id="regenToken">重新生成</button>
+    </div>
+    <p class="meta">重新生成后，所有手机需要重新扫码。</p>
+  </section>
+
+  <section class="card dev">
+    <div class="card-head">
+      <h2>开发辅助 · 无线调试 <span class="count" id="adbCount">0</span></h2>
+      <button class="ghost small" id="refreshAdb">刷新</button>
+    </div>
+    <ul id="adbDevices" class="list adb"></ul>
+    <p class="empty" id="adbEmpty">正在检查 adb…</p>
+    <p class="meta" id="adbInfo"></p>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/panel/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pywin32>=306
+pystray>=0.19
+pillow>=10
+qrcode>=7.4
+python-multipart>=0.0.9
+psutil>=5.9
+winotify>=1.1.0
