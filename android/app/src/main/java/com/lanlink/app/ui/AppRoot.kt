@@ -1012,6 +1012,22 @@ private fun SettingsTab(
                 ) {
                     Text(if (updateChecking) "正在检查…" else "检查新版本")
                 }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        val url = UpdateChecker.browserUrl(updateInfo)
+                        val opened = runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }.isSuccess
+                        if (!opened) {
+                            updateStatus = "无法打开浏览器，请手动访问：$url"
+                        }
+                    },
+                    enabled = !updateDownloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("在浏览器中打开")
+                }
                 val info = updateInfo
                 if (info != null) {
                     Spacer(Modifier.height(6.dp))

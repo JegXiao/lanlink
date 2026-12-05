@@ -69,6 +69,7 @@ APK：`app/build/outputs/apk/debug/app-debug.apk`
   - “清缓存并重连”：清空剪贴板历史、传输记录、待接收文件和 `cacheDir`，保留配对。
   - “重置连接状态”：重置连接状态并重新启动服务。
 - 设置 → **版本更新**：从 GitHub `JegXiao/lanlink` 的 latest Release 检查新版本，下载 APK 后打开系统安装器。首次需要在系统设置里允许 LanLink 安装未知应用。
+  - 若 App 内访问 GitHub API 失败，可直接点 **在浏览器中打开**：已获取到新版本时打开 APK 下载链接，否则打开 latest Release 页面手动下载。
   - release 包可以直接覆盖升级；debug 包与 release 包签名不同，安装器会拒绝覆盖，需要先卸载 debug 包。
   - 下载文件只放在 `cacheDir/updates`，不会进入仓库或公共存储。
 

@@ -30,10 +30,14 @@ data class UpdateCheck(
 
 object UpdateChecker {
     private const val API = "https://api.github.com/repos/JegXiao/lanlink/releases/latest"
+    const val RELEASES_PAGE = "https://github.com/JegXiao/lanlink/releases/latest"
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    fun browserUrl(info: UpdateInfo?): String =
+        info?.url?.takeIf { it.isNotBlank() } ?: RELEASES_PAGE
 
     suspend fun check(): UpdateCheck = withContext(Dispatchers.IO) {
         try {
