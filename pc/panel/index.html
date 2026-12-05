@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LanLink 面板</title>
-<link rel="stylesheet" href="/panel/style.css?v=7">
+<script>
+  (function () {
+    try {
+      var mode = localStorage.getItem("lanlink-theme") || "system";
+      if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
+      var dark = mode === "dark" || (mode === "system" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.dataset.themeMode = mode;
+    } catch (e) { /* ignore */ }
+  })();
+</script>
+<link rel="stylesheet" href="/panel/style.css?v=8">
 </head>
 <body>
 <header>
@@ -15,9 +27,16 @@
       <p class="sub">局域网剪贴板与文件互传 · <span id="version">—</span></p>
     </div>
   </div>
-  <div class="status">
-    <span class="dot" id="dot"></span>
-    <span id="statusText">正在读取状态…</span>
+  <div class="header-right">
+    <div class="theme-switch" id="themeSwitch" role="group" aria-label="主题">
+      <button type="button" data-theme-choice="light">亮</button>
+      <button type="button" data-theme-choice="dark">暗</button>
+      <button type="button" data-theme-choice="system">跟随主题</button>
+    </div>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">正在读取状态…</span>
+    </div>
   </div>
 </header>
 
@@ -181,6 +200,6 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
-<script src="/panel/app.js?v=7"></script>
+<script src="/panel/app.js?v=8"></script>
 </body>
 </html>

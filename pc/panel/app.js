@@ -1,4 +1,49 @@
 const $ = (id) => document.getElementById(id);
+const THEME_KEY = "lanlink-theme";
+const themeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const themeButtons = [...document.querySelectorAll("[data-theme-choice]")];
+
+function applyTheme(mode, persist) {
+  const resolved = mode === "system" ? (themeQuery.matches ? "dark" : "light") : mode;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.themeMode = mode;
+  for (const button of themeButtons) {
+    const active = button.dataset.themeChoice === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, mode); } catch (_) { /* ignore */ }
+  }
+}
+
+let themeMode = "system";
+try {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === "light" || saved === "dark" || saved === "system") {
+    themeMode = saved;
+  }
+} catch (_) { /* ignore */ }
+applyTheme(themeMode, false);
+
+for (const button of themeButtons) {
+  button.addEventListener("click", () => {
+    themeMode = button.dataset.themeChoice;
+    applyTheme(themeMode, true);
+  });
+}
+
+function onSystemThemeChange() {
+  if (document.documentElement.dataset.themeMode === "system") {
+    applyTheme("system", false);
+  }
+}
+if (themeQuery.addEventListener) {
+  themeQuery.addEventListener("change", onSystemThemeChange);
+} else if (themeQuery.addListener) {
+  themeQuery.addListener(onSystemThemeChange);
+}
+
 let lastQrKey = "";
 let lastDeviceKey = "";
 let state = null;

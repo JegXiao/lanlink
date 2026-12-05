@@ -59,6 +59,10 @@ python app.py --console
 
 Windows 11 默认菜单可能收起了旧式菜单项，需要先点“显示更多选项”（或 Shift+F10）。
 
+## 面板主题
+
+面板右上角有 **亮 / 暗 / 跟随主题** 三个按钮，选择保存在浏览器 `localStorage`（键名 `lanlink-theme`）。选择“跟随主题”时会实时响应 Windows 的明暗模式变化。
+
 ## 开发辅助：无线调试
 
 面板底部的“开发辅助”区域与 Android Studio 的无线调试配合使用，和 LanLink 的配对、剪贴板、文件传输互不影响：
