@@ -82,6 +82,8 @@ gradlew.bat assembleDebug      # Windows
 
 `assembleRelease` 需要 `android/keystore.properties`（本机签名配置，已被 git 忽略）或 `RELEASE_*` 环境变量；没有签名配置时 release 产物是 unsigned。
 
+本机存在 `android/keystore.properties` 时，Android Studio 的 debug 构建也会使用同一 release keystore；因此本地 debug 包与 GitHub Release APK 在 `versionCode` 不降时可以直接互相覆盖安装。首次从旧的默认 debug 签名包切换仍需卸载一次。
+
 ## 发布
 
 `VERSION` 是唯一版本源。只有 **Android 代码变化，或确实需要新 APK** 时，才升 `VERSION` 并推送与之一致的 tag（如 `v1.2.0`）。tag 会触发 `.github/workflows/release.yml`，用固定 release keystore 构建签名 APK，并把 `LanLink-<version>.apk` 发布到 Releases。CI 使用的 keystore 与密码只存在于 GitHub Secrets，不进入仓库。

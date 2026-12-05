@@ -23,6 +23,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        buildConfigField("boolean", "DEBUG_RELEASE_SIGNED", "false")
     }
 
     signingConfigs {
@@ -46,12 +47,26 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            signingConfigs.findByName("release")
-                ?.takeIf { it.storeFile != null }
-                ?.let { signingConfig = it }
+    val releaseSigning = signingConfigs.findByName("release")
+        ?.takeIf { it.storeFile != null }
 
+    buildTypes {
+        debug {
+            // Android Studio's Run button uses the debug variant. When the
+            // local release keystore is available, sign debug with it so a
+            // local debug build and a GitHub release APK can replace each
+            // other without uninstalling.
+            if (releaseSigning != null) {
+                signingConfig = releaseSigning
+            }
+            buildConfigField(
+                "boolean",
+                "DEBUG_RELEASE_SIGNED",
+                if (releaseSigning != null) "true" else "false",
+            )
+        }
+        release {
+            signingConfig = releaseSigning
             optimization {
                 enable = false
             }

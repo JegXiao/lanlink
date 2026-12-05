@@ -1026,8 +1026,8 @@ private fun SettingsTab(
                                     val file = UpdateChecker.download(context, info) { value ->
                                         scope.launch { updateProgress = value }
                                     }
-                                    updateStatus = if (BuildConfig.DEBUG) {
-                                        "下载完成。当前是 debug 包；若安装器提示签名不一致，请卸载 debug 包后再安装 release 包。"
+                                    updateStatus = if (BuildConfig.DEBUG && !BuildConfig.DEBUG_RELEASE_SIGNED) {
+                                        "下载完成。当前 debug 包没有使用 release 签名；若安装器提示签名不一致，请卸载 debug 包后再安装 release 包。"
                                     } else {
                                         "下载完成，正在打开安装器…"
                                     }

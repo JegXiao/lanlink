@@ -14,6 +14,15 @@
 4. 在 `android/local.properties` 写入 `sdk.dir=<你的 Android SDK 路径>`（该文件已被 git 忽略）。
 5. 首次使用：应用会引导选择**内部存储/LanLink**文件夹（没有就新建）。选择一次后，收到的文件默认保存到这里；不再回退到 `Download/LanLink`。
 
+## 本地 debug 也使用 release 签名
+
+`android/keystore.properties` 存在时，Android Studio 的 **debug** 构建也会使用同一个 release keystore：
+
+- Android Studio Run 安装的 debug 包与 GitHub Release APK 使用相同包名、相同签名；`versionCode` 不降时可以直接互相覆盖安装。
+- `keystore.properties` 已被 git 忽略，不会进入仓库；不要提交或分享。
+- 没有该文件时，debug 回退到系统默认 debug 签名，无法与 release APK 覆盖安装。
+- 首次从旧的「默认 debug 签名」包切换到 release 签名包，仍需卸载一次；之后 debug/release 可以互相覆盖。
+
 ## 命令行构建
 
 ```bash
