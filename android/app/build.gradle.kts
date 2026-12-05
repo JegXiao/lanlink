@@ -12,13 +12,13 @@ val appVersionCode = parts.getOrElse(0) { 0 } * 10000 +
     parts.getOrElse(2) { 0 }
 
 android {
-    namespace = "com.lanlink.app"
+    namespace = "me.jegxiao.lanlink"
     compileSdk {
         version = release(35)
     }
 
     defaultConfig {
-        applicationId = "com.lanlink.app"
+        applicationId = "me.jegxiao.lanlink"
         minSdk = 29
         targetSdk = 35
         versionCode = appVersionCode

@@ -1,11 +1,11 @@
-package com.lanlink.app.service
+package me.jegxiao.lanlink.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
-import com.lanlink.app.LanLinkApp
-import com.lanlink.app.net.ConnState
+import me.jegxiao.lanlink.LanLinkApp
+import me.jegxiao.lanlink.net.ConnState
 
 /**
  * Restores the "已连接" notification if the user swipes it away. Some

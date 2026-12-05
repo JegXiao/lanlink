@@ -1,4 +1,4 @@
-package com.lanlink.app.data
+package me.jegxiao.lanlink.data
 
 data class Settings(
     val host: String = "",

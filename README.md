@@ -60,7 +60,7 @@ python pc/app.py --console
 - 资源管理器右键支持多选：选中多个文件时“通过LanLink发送”仍会出现，所有文件一次传给选择设备的弹窗。
 - 电脑面板 → 设置 → “资源管理器右键菜单”可添加“通过LanLink发送”；Windows 11 需要先点“显示更多选项”。
 - 传输为明文 + token，请只在可信局域网使用；二维码/配对码可换取 token，token 泄露等于可读写剪贴板和文件，面板可一键重新生成配对码或 token。
-- 手机开着 VPN（如 FIClash）时，请在应用分流中排除 `com.lanlink.app`，否则局域网流量会被 VPN 接管。
+- 手机开着 VPN（如 FIClash）时，请在应用分流中排除 `me.jegxiao.lanlink`，否则局域网流量会被 VPN 接管。
 - 电脑端监听 `0.0.0.0:8765`，但只接受当前局域网网段与本机请求；`/api/state`、二维码、设置等仅允许 `127.0.0.1`。
 - 电脑开着 TUN 不影响本工具：手机直连电脑的局域网 IP，不会走 fake-ip。
 - MagicOS 建议允许 LanLink 自启动、关闭电池优化，否则前台服务可能被系统清理。
@@ -162,7 +162,7 @@ Manual pairing example: `192.168.1.10` / `8765` / the 6-digit pair code shown in
 - Explorer context menu supports multi-select: the item stays visible for multiple files and the dialog receives all of them.
 - The PC panel's Settings has an "资源管理器右键菜单" toggle that adds "通过LanLink发送". On Windows 11, use "显示更多选项" first.
 - Traffic is plaintext with a token. Use it only on a trusted LAN; the QR/pair code grants a token, and a leaked token grants clipboard and file access. Regenerate the pair code or token from the panel.
-- If the phone runs a VPN such as FIClash, exclude `com.lanlink.app` from the VPN or LAN traffic will be captured.
+- If the phone runs a VPN such as FIClash, exclude `me.jegxiao.lanlink` from the VPN or LAN traffic will be captured.
 - The PC listens on `0.0.0.0:8765` but only accepts the current LAN subnet and localhost; `/api/state`, the QR code, and settings are loopback-only.
 - A TUN on the PC does not break LanLink: the phone connects to the PC's LAN IP directly, not through fake-IP.
 - On MagicOS, allow LanLink to auto-start and disable battery optimization, otherwise the foreground service may be killed.

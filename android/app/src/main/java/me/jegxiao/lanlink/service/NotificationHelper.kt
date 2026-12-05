@@ -1,4 +1,4 @@
-package com.lanlink.app.service
+package me.jegxiao.lanlink.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,15 +9,15 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.lanlink.app.MainActivity
-import com.lanlink.app.R
+import me.jegxiao.lanlink.MainActivity
+import me.jegxiao.lanlink.R
 
 object NotificationHelper {
     const val CHANNEL_CONNECTED = "lanlink_connected"
     const val CHANNEL_CONNECTING = "lanlink_connecting"
     const val CHANNEL_FILES = "lanlink_files"
     const val SERVICE_NOTIFICATION_ID = 100
-    const val ACTION_RESTORE = "com.lanlink.app.RESTORE_CONNECTED_NOTIFICATION"
+    const val ACTION_RESTORE = "me.jegxiao.lanlink.RESTORE_CONNECTED_NOTIFICATION"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)

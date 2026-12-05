@@ -1,4 +1,4 @@
-package com.lanlink.app.ui
+package me.jegxiao.lanlink.ui
 
 import android.Manifest
 import android.content.Context
@@ -73,19 +73,19 @@ import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import com.lanlink.app.AppGraph
-import com.lanlink.app.BuildConfig
-import com.lanlink.app.data.ClipItem
-import com.lanlink.app.data.FileOffer
-import com.lanlink.app.data.Pairing
-import com.lanlink.app.data.Settings
-import com.lanlink.app.data.TransferItem
-import com.lanlink.app.net.ConnState
-import com.lanlink.app.service.LanLinkService
-import com.lanlink.app.ui.theme.LanLinkTheme
-import com.lanlink.app.util.ClipboardUtil
-import com.lanlink.app.util.UpdateChecker
-import com.lanlink.app.util.UpdateInfo
+import me.jegxiao.lanlink.AppGraph
+import me.jegxiao.lanlink.BuildConfig
+import me.jegxiao.lanlink.data.ClipItem
+import me.jegxiao.lanlink.data.FileOffer
+import me.jegxiao.lanlink.data.Pairing
+import me.jegxiao.lanlink.data.Settings
+import me.jegxiao.lanlink.data.TransferItem
+import me.jegxiao.lanlink.net.ConnState
+import me.jegxiao.lanlink.service.LanLinkService
+import me.jegxiao.lanlink.ui.theme.LanLinkTheme
+import me.jegxiao.lanlink.util.ClipboardUtil
+import me.jegxiao.lanlink.util.UpdateChecker
+import me.jegxiao.lanlink.util.UpdateInfo
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1015,7 +1015,7 @@ private fun SettingsTab(
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(
                     onClick = {
-                        val url = UpdateChecker.browserUrl(updateInfo)
+                        val url = UpdateChecker.browserUrl()
                         val opened = runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         }.isSuccess

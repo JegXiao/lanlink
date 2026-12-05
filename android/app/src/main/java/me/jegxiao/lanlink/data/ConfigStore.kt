@@ -1,4 +1,4 @@
-package com.lanlink.app.data
+package me.jegxiao.lanlink.data
 
 import android.content.Context
 import android.os.Build

@@ -1,10 +1,10 @@
-package com.lanlink.app.tile
+package me.jegxiao.lanlink.tile
 
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.TileService
-import com.lanlink.app.clip.SendClipActivity
+import me.jegxiao.lanlink.clip.SendClipActivity
 
 /**
  * Click: launch the transparent SendClipActivity, which reads the clipboard

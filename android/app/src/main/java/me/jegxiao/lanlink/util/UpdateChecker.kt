@@ -1,11 +1,11 @@
-package com.lanlink.app.util
+package me.jegxiao.lanlink.util
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
-import com.lanlink.app.BuildConfig
+import me.jegxiao.lanlink.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -36,8 +36,7 @@ object UpdateChecker {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    fun browserUrl(info: UpdateInfo?): String =
-        info?.url?.takeIf { it.isNotBlank() } ?: RELEASES_PAGE
+    fun browserUrl(): String = RELEASES_PAGE
 
     suspend fun check(): UpdateCheck = withContext(Dispatchers.IO) {
         try {

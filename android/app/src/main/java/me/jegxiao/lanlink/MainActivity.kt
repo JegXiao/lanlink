@@ -1,4 +1,4 @@
-package com.lanlink.app
+package me.jegxiao.lanlink
 
 import android.Manifest
 import android.content.Intent
@@ -10,9 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.lanlink.app.service.LanLinkService
-import com.lanlink.app.ui.AppRoot
-import com.lanlink.app.ui.theme.LanLinkTheme
+import me.jegxiao.lanlink.service.LanLinkService
+import me.jegxiao.lanlink.ui.AppRoot
+import me.jegxiao.lanlink.ui.theme.LanLinkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

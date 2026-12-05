@@ -1,4 +1,4 @@
-package com.lanlink.app.widget
+package me.jegxiao.lanlink.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -7,8 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.lanlink.app.R
-import com.lanlink.app.clip.SendClipActivity
+import me.jegxiao.lanlink.R
+import me.jegxiao.lanlink.clip.SendClipActivity
 
 class SendClipWidget : AppWidgetProvider() {
     override fun onUpdate(

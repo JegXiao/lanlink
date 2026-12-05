@@ -1,4 +1,4 @@
-package com.lanlink.app.service
+package me.jegxiao.lanlink.service
 
 import android.app.Service
 import android.content.Context
@@ -8,9 +8,9 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.lanlink.app.LanLinkApp
-import com.lanlink.app.data.ConfigStore
-import com.lanlink.app.net.ConnState
+import me.jegxiao.lanlink.LanLinkApp
+import me.jegxiao.lanlink.data.ConfigStore
+import me.jegxiao.lanlink.net.ConnState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -1,11 +1,11 @@
-package com.lanlink.app
+package me.jegxiao.lanlink
 
 import android.app.Application
 import android.content.Context
-import com.lanlink.app.data.ConfigStore
-import com.lanlink.app.net.LanLinkClient
-import com.lanlink.app.service.NotificationHelper
-import com.lanlink.app.widget.SendClipWidget
+import me.jegxiao.lanlink.data.ConfigStore
+import me.jegxiao.lanlink.net.LanLinkClient
+import me.jegxiao.lanlink.service.NotificationHelper
+import me.jegxiao.lanlink.widget.SendClipWidget
 
 class AppGraph(context: Context) {
     val store = ConfigStore(context)

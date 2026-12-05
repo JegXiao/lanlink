@@ -69,8 +69,8 @@ APK：`app/build/outputs/apk/debug/app-debug.apk`
   - “清缓存并重连”：清空剪贴板历史、传输记录、待接收文件和 `cacheDir`，保留配对。
   - “重置连接状态”：重置连接状态并重新启动服务。
 - 设置 → **版本更新**：从 GitHub `JegXiao/lanlink` 的 latest Release 检查新版本，下载 APK 后打开系统安装器。首次需要在系统设置里允许 LanLink 安装未知应用。
-  - 若 App 内访问 GitHub API 失败，可直接点 **在浏览器中打开**：已获取到新版本时打开 APK 下载链接，否则打开 latest Release 页面手动下载。
-  - release 包可以直接覆盖升级；debug 包与 release 包签名不同，安装器会拒绝覆盖，需要先卸载 debug 包。
+  - 若 App 内访问 GitHub API 失败，可直接点 **在浏览器中打开**：固定打开 `https://github.com/JegXiao/lanlink/releases/latest`，先确认版本，再手动下载；不会直接打开 APK 下载链接。
+  - 本机存在 `android/keystore.properties` 时 debug 与 release 同签名，可以直接互相覆盖；没有该文件时 debug 回退默认签名，安装 release 包需先卸载 debug。
   - 下载文件只放在 `cacheDir/updates`，不会进入仓库或公共存储。
 
 ## 已知限制
@@ -80,5 +80,5 @@ APK：`app/build/outputs/apk/debug/app-debug.apk`
 - 桌面 1×1 小组件：可自由缩放，图形始终 1:1 居中（多余区域透明）；点击只发送剪贴板。
 - 明文 HTTP/WS + token，仅在可信局域网使用。
 - 首次安装需允许通知权限；MagicOS 建议关闭电池优化、允许自启动。
-- 手机开着 VPN 时，请在 FIClash 的应用分流里排除 `com.lanlink.app`。
+- 手机开着 VPN 时，请在 FIClash 的应用分流里排除 `me.jegxiao.lanlink`。
 - 收到的文件保存位置通过 SAF 授权；换文件夹需要重新选择一次。

@@ -1,4 +1,4 @@
-package com.lanlink.app.share
+package me.jegxiao.lanlink.share
 
 import android.app.Activity
 import android.content.Intent
@@ -6,11 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.FrameLayout
 import android.widget.Toast
-import com.lanlink.app.LanLinkApp
-import com.lanlink.app.MainActivity
-import com.lanlink.app.data.ConfigStore
-import com.lanlink.app.net.ConnState
-import com.lanlink.app.service.LanLinkService
+import me.jegxiao.lanlink.LanLinkApp
+import me.jegxiao.lanlink.MainActivity
+import me.jegxiao.lanlink.data.ConfigStore
+import me.jegxiao.lanlink.net.ConnState
+import me.jegxiao.lanlink.service.LanLinkService
 
 class ShareReceiverActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

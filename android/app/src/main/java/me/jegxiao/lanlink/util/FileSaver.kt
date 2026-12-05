@@ -1,4 +1,4 @@
-package com.lanlink.app.util
+package me.jegxiao.lanlink.util
 
 import android.content.Context
 import android.net.Uri

@@ -1,4 +1,4 @@
-package com.lanlink.app.net
+package me.jegxiao.lanlink.net
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -7,14 +7,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
-import com.lanlink.app.data.ClipItem
-import com.lanlink.app.data.ConfigStore
-import com.lanlink.app.data.FileOffer
-import com.lanlink.app.data.Settings
-import com.lanlink.app.data.TransferItem
-import com.lanlink.app.service.NotificationHelper
-import com.lanlink.app.util.ClipboardUtil
-import com.lanlink.app.util.FileSaver
+import me.jegxiao.lanlink.data.ClipItem
+import me.jegxiao.lanlink.data.ConfigStore
+import me.jegxiao.lanlink.data.FileOffer
+import me.jegxiao.lanlink.data.Settings
+import me.jegxiao.lanlink.data.TransferItem
+import me.jegxiao.lanlink.service.NotificationHelper
+import me.jegxiao.lanlink.util.ClipboardUtil
+import me.jegxiao.lanlink.util.FileSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

@@ -1,14 +1,14 @@
-package com.lanlink.app.clip
+package me.jegxiao.lanlink.clip
 
 import android.app.Activity
 import android.os.Bundle
 import android.widget.FrameLayout
 import android.widget.Toast
-import com.lanlink.app.LanLinkApp
-import com.lanlink.app.data.ConfigStore
-import com.lanlink.app.net.ConnState
-import com.lanlink.app.service.LanLinkService
-import com.lanlink.app.util.ClipboardUtil
+import me.jegxiao.lanlink.LanLinkApp
+import me.jegxiao.lanlink.data.ConfigStore
+import me.jegxiao.lanlink.net.ConnState
+import me.jegxiao.lanlink.service.LanLinkService
+import me.jegxiao.lanlink.util.ClipboardUtil
 
 /**
  * A transparent, no-history activity whose only job is to gain window focus,
