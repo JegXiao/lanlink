@@ -18,7 +18,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handlePairingIntent(intent)
-        LanLinkService.start(this)
+        val graph = (application as LanLinkApp).graph
+        if (graph.store.isEnabled()) {
+            LanLinkService.start(this)
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -31,7 +34,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             LanLinkTheme {
-                AppRoot((application as LanLinkApp).graph)
+                AppRoot(graph)
             }
         }
     }

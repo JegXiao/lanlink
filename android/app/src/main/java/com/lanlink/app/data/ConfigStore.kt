@@ -25,6 +25,7 @@ class ConfigStore(context: Context) {
             deviceName = name,
             autoAccept = prefs.getBoolean("auto_accept", true),
             saveTreeUri = prefs.getString("save_tree_uri", "") ?: "",
+            enabled = prefs.getBoolean("enabled", true),
         )
     }
 
@@ -46,6 +47,13 @@ class ConfigStore(context: Context) {
     fun setAutoAccept(value: Boolean) {
         prefs.edit().putBoolean("auto_accept", value).apply()
         cached = cached.copy(autoAccept = value)
+    }
+
+    fun isEnabled(): Boolean = prefs.getBoolean("enabled", true)
+
+    fun setEnabled(value: Boolean) {
+        prefs.edit().putBoolean("enabled", value).apply()
+        cached = cached.copy(enabled = value)
     }
 
     fun setDeviceName(name: String) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LanLink 面板</title>
-<link rel="stylesheet" href="/panel/style.css?v=4">
+<link rel="stylesheet" href="/panel/style.css?v=7">
 </head>
 <body>
 <header>
@@ -152,9 +152,14 @@
       </div>
       <div class="dev-actions">
         <button class="ghost small" id="adbConnectBtn">连接</button>
+        <button class="ghost small" id="adbPortScanBtn">扫描端口 30000–61000</button>
+        <button class="ghost small" id="adbPortScanStop" hidden>停止扫描</button>
       </div>
+      <div class="progress" id="adbPortWrap" hidden><div id="adbPortBar"></div></div>
+      <p class="meta" id="adbPortStatus"></p>
+      <ul id="adbPortResults" class="list adb"></ul>
       <p class="meta" id="adbConnectStatus"></p>
-      <p class="hint">扫描基于 mDNS，并合并 adb 已知的 IP:端口；未发现时可手动填写手机无线调试页的 IP 和连接端口。</p>
+      <p class="hint">扫描基于 mDNS + 最近成功端口 + adb 已知地址；后台每 30 秒重试一次，mDNS 不稳定时用端口扫描或手动连接。</p>
     </div>
   </section>
 
@@ -163,6 +168,12 @@
       <h2>开发辅助 · 已连接 <span class="count" id="adbCount">0</span></h2>
       <button class="ghost small" id="refreshAdb">刷新</button>
     </div>
+    <div class="dev-actions">
+      <button class="ghost small" id="adbRepairReconnect">断开重连</button>
+      <button class="ghost small" id="adbRepairCache">清缓存</button>
+      <button class="ghost small danger" id="adbRepairReset">重置 adb</button>
+    </div>
+    <p class="meta" id="adbRepairStatus"></p>
     <ul id="adbDevices" class="list adb"></ul>
     <p class="empty" id="adbEmpty">正在检查 adb…</p>
     <p class="meta" id="adbInfo"></p>
@@ -170,6 +181,6 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
-<script src="/panel/app.js?v=4"></script>
+<script src="/panel/app.js?v=7"></script>
 </body>
 </html>

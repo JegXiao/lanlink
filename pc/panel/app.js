@@ -5,6 +5,7 @@ let state = null;
 let busy = false;
 let historyOpen = false;
 let lastAdbKey = "";
+let lastPortKey = "";
 
 const ADB_STATE_LABELS = {
   device: "已连接",
@@ -17,6 +18,11 @@ const ADB_STATE_LABELS = {
   bootloader: "Bootloader",
   host: "Host",
   unknown: "未知",
+  tcp_closed: "TCP 不可达",
+  pairing_port_or_unpaired: "疑似配对端口 / 未配对",
+  unverified: "状态未确认",
+  bad_target: "地址无效",
+  failed: "失败",
 };
 
 function adbStateClass(state) {
@@ -189,11 +195,82 @@ function renderWirelessDebug(info) {
     const time = at.toLocaleTimeString([], {
       hour: "2-digit", minute: "2-digit", second: "2-digit",
     });
-    $("adbInfo").textContent = `每 4 秒自动检查 · 最近 ${time}`;
+    $("adbInfo").textContent = `${info.adb_version ? "adb " + info.adb_version + " · " : ""}每 4 秒自动检查 · 最近 ${time}`;
   } else {
     $("adbInfo").textContent = "正在检查 adb…";
   }
   $("adbInfo").title = info.adb_path || "";
+}
+
+function renderPortScan(info) {
+  info = info || {};
+  const status = info.status || "idle";
+  const running = status === "running";
+  const button = $("adbPortScanBtn");
+  const stop = $("adbPortScanStop");
+  const wrap = $("adbPortWrap");
+  const bar = $("adbPortBar");
+  const statusEl = $("adbPortStatus");
+  const list = $("adbPortResults");
+
+  button.disabled = running;
+  stop.hidden = !running;
+  wrap.hidden = !running && !(info.checked > 0);
+  const total = Number(info.total) || 0;
+  const checked = Number(info.checked) || 0;
+  const openCount = Array.isArray(info.open_ports) ? info.open_ports.length : 0;
+  if (total > 0) {
+    bar.style.width = `${Math.min(100, Math.round(checked * 100 / total))}%`;
+  }
+
+  if (running) {
+    statusEl.textContent = `正在扫描 ${info.host || ""}：${checked}/${total}，已发现 ${openCount} 个开放端口…`;
+  } else if (status === "done" || status === "failed" || status === "stopped") {
+    statusEl.textContent = info.message || status;
+  } else {
+    statusEl.textContent = "";
+  }
+
+  const key = JSON.stringify([
+    status, info.host, info.checked, info.open_ports, info.results, info.message,
+  ]);
+  if (key !== lastPortKey) {
+    lastPortKey = key;
+    list.replaceChildren();
+    const results = Array.isArray(info.results) ? info.results : [];
+    for (const result of results) {
+      const li = document.createElement("li");
+      const row = document.createElement("div");
+      row.className = "service-row";
+      const content = document.createElement("div");
+      content.className = "info";
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = `端口 ${result.port}`;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const badge = document.createElement("span");
+      badge.className = "badge " + (result.ok ? "ok" : "warn");
+      badge.textContent = result.ok ? "已连接" : (ADB_STATE_LABELS[result.state] || result.state || "失败");
+      meta.append(badge, document.createTextNode(result.message || ""));
+      content.append(name, meta);
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      if (!result.ok) {
+        const retry = document.createElement("button");
+        retry.className = "ghost small";
+        retry.textContent = "连接";
+        retry.addEventListener("click", () => {
+          const host = info.host || $("adbConnectHost").value.trim();
+          if (host) connectAdb(host, result.port);
+        });
+        actions.append(retry);
+      }
+      row.append(content, actions);
+      li.append(row);
+      list.append(li);
+    }
+  }
 }
 
 function renderAdbPairing(info) {
@@ -262,7 +339,7 @@ function renderAdbServices(services) {
     name.textContent = service.given_name || service.model || service.name;
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = `${ADB_SERVICE_KIND[service.kind] || service.kind} · ${service.host}:${service.port}`;
+    meta.textContent = `${ADB_SERVICE_KIND[service.kind] || service.kind} · ${service.host}:${service.port}${service.cached ? " · 缓存" : ""}`;
     info.append(name, meta);
     const extra = [
       service.serial,
@@ -397,6 +474,7 @@ function renderState(data) {
   renderReceived(data.received);
   renderWirelessDebug(data.wireless_debug || {});
   renderAdbPairing(data.wireless_pairing || {});
+  renderPortScan(data.wireless_portscan || {});
 }
 
 async function loadState() {
@@ -585,6 +663,57 @@ $("adbConnectBtn").addEventListener("click", () => {
     return;
   }
   connectAdb(host, port);
+});
+
+$("adbPortScanBtn").addEventListener("click", async () => {
+  const host = $("adbConnectHost").value.trim();
+  if (!host) {
+    $("adbPortStatus").textContent = "请先填写手机 IP（或先点“扫描”自动填入）";
+    return;
+  }
+  $("adbPortStatus").textContent = "正在启动端口扫描…";
+  try {
+    const res = await postJson("/api/adb/portscan/start", { host });
+    if (res.status === "failed") toast(res.message || "端口扫描启动失败");
+    else toast("开始扫描 30000–61000");
+    loadState();
+  } catch (err) {
+    $("adbPortStatus").textContent = "启动失败：" + err.message;
+    toast("端口扫描启动失败：" + err.message);
+  }
+});
+
+$("adbPortScanStop").addEventListener("click", async () => {
+  try {
+    await postJson("/api/adb/portscan/stop");
+    toast("已停止端口扫描");
+    loadState();
+  } catch (err) {
+    toast("停止失败：" + err.message);
+  }
+});
+
+async function repairAdb(mode) {
+  const status = $("adbRepairStatus");
+  status.textContent = mode === "reset" ? "正在重置 adb…" : "正在修复…";
+  try {
+    const res = await postJson("/api/adb/repair", { mode });
+    status.textContent = res.message || (res.ok ? "完成" : "失败");
+    toast(res.ok ? "无线调试修复完成" : "修复失败");
+    loadState();
+  } catch (err) {
+    status.textContent = "修复失败：" + err.message;
+    toast("修复失败：" + err.message);
+  }
+}
+
+$("adbRepairReconnect").addEventListener("click", () => repairAdb("reconnect"));
+$("adbRepairCache").addEventListener("click", () => repairAdb("cache"));
+$("adbRepairReset").addEventListener("click", () => {
+  if (!confirm("重置会清空端口缓存、断开无线连接并重启 adb server，可能影响 Android Studio 调试。继续？")) {
+    return;
+  }
+  repairAdb("reset");
 });
 
 const drop = $("drop");

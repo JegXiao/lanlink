@@ -52,6 +52,17 @@ APK：`app/build/outputs/apk/debug/app-debug.apk`
 | `tile/SendClipTileService.kt` | 快捷设置磁贴 |
 | `util/FileSaver.kt` | 保存到设置里选定的 SAF 文件夹（默认 `内部存储/LanLink`）；未选择时暂存到应用专属 LanLink，不使用 Download |
 
+## 连接修复 / 全局开关 / 更新
+
+- 设置 → **LanLink 运行**：关闭后停止前台服务、通知、自动重连和小组件/磁贴发送；配对、token、保存位置等设置保留。打开后自动重新启动服务。
+- 设置 → **连接修复**：
+  - “断开重连”：重新建立 WebSocket。
+  - “清缓存并重连”：清空剪贴板历史、传输记录、待接收文件和 `cacheDir`，保留配对。
+  - “重置连接状态”：重置连接状态并重新启动服务。
+- 设置 → **版本更新**：从 GitHub `JegXiao/lanlink` 的 latest Release 检查新版本，下载 APK 后打开系统安装器。首次需要在系统设置里允许 LanLink 安装未知应用。
+  - release 包可以直接覆盖升级；debug 包与 release 包签名不同，安装器会拒绝覆盖，需要先卸载 debug 包。
+  - 下载文件只放在 `cacheDir/updates`，不会进入仓库或公共存储。
+
 ## 已知限制
 
 - Android 10+ 只允许有焦点的应用读剪贴板，所以手机→电脑是**一次点击**（小组件/磁贴/分享），无法零点击。

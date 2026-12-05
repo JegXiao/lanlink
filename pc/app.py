@@ -21,7 +21,7 @@ import winerror
 
 import config
 import notify
-from adb_pair import AdbPairingManager
+from adb_pair import AdbPairingManager, PortScanManager, WirelessKeeper
 from clipboard import ClipboardWatcher
 from server import AppState, add_history, create_app
 from tray import run_tray
@@ -118,6 +118,9 @@ def main() -> int:
     state = AppState(cfg=cfg)
     state.adb_monitor.start()
     state.adb_pairing = AdbPairingManager(on_paired=state.adb_monitor.refresh)
+    state.adb_portscan = PortScanManager(on_changed=state.adb_monitor.refresh)
+    state.adb_keeper = WirelessKeeper(on_changed=state.adb_monitor.refresh)
+    state.adb_keeper.start()
     state.watcher = ClipboardWatcher(make_on_change(state))
     app = create_app(state)
 
@@ -164,6 +167,10 @@ def main() -> int:
         state.adb_monitor.stop()
         if state.adb_pairing:
             state.adb_pairing.stop()
+        if state.adb_portscan:
+            state.adb_portscan.stop()
+        if state.adb_keeper:
+            state.adb_keeper.stop()
         server.should_exit = True
         log.info("shutdown requested")
 

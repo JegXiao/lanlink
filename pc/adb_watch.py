@@ -10,6 +10,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import wireless_store
+
 log = logging.getLogger("lanlink.adb")
 
 _IPV4 = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
@@ -36,6 +38,7 @@ class WirelessDevice:
     product: str = ""
     device: str = ""
     transport_id: str = ""
+    hardware_serial: str = ""
 
     def public(self) -> dict:
         return {
@@ -45,6 +48,7 @@ class WirelessDevice:
             "product": self.product,
             "device": self.device,
             "transport_id": self.transport_id,
+            "hardware_serial": self.hardware_serial,
         }
 
 
@@ -148,6 +152,71 @@ def parse_devices(output: str) -> list[WirelessDevice]:
     return devices
 
 
+def _is_ip_serial(serial: str) -> bool:
+    return ":" in serial and "._adb-tls-connect._tcp" not in serial
+
+
+def _hardware_serial(adb: str, device: WirelessDevice, cache: dict[str, str]) -> str:
+    cached = cache.get(device.serial)
+    if cached:
+        return cached
+    serial = ""
+    if device.state == "device":
+        try:
+            completed = subprocess.run(
+                [adb, "-s", device.serial, "shell", "getprop", "ro.serialno"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=2,
+                creationflags=_CREATE_NO_WINDOW,
+            )
+            if completed.returncode == 0:
+                serial = (completed.stdout or "").strip().splitlines()[0].strip()
+        except (OSError, subprocess.SubprocessError, IndexError):
+            serial = ""
+    if not serial:
+        match = re.match(
+            r"^adb-(.+)-[^-]+(?: \(\d+\))?\._adb-tls-connect", device.serial
+        )
+        if match:
+            serial = match.group(1)
+    serial = serial or device.serial
+    cache[device.serial] = serial
+    return serial
+
+
+def dedupe_devices(adb: str, devices: list[WirelessDevice], cache: dict[str, str]) -> list[WirelessDevice]:
+    """One entry per physical device; prefer an explicit IP:port transport."""
+    grouped: dict[str, WirelessDevice] = {}
+    for device in devices:
+        hardware = _hardware_serial(adb, device, cache)
+        device.hardware_serial = hardware
+        key = hardware or device.serial
+        existing = grouped.get(key)
+        if existing is None:
+            grouped[key] = device
+        elif _is_ip_serial(device.serial) and not _is_ip_serial(existing.serial):
+            grouped[key] = device
+    result = list(grouped.values())
+    active_models = {
+        device.model
+        for device in result
+        if device.state == "device" and device.model
+    }
+    return [
+        device
+        for device in result
+        if (device.state == "device" or device.model)
+        and (
+            device.state == "device"
+            or not device.model
+            or device.model not in active_models
+        )
+    ]
+
+
 class AdbMonitor:
     """Background poller so /api/state never blocks on adb."""
 
@@ -157,6 +226,9 @@ class AdbMonitor:
         self._devices: list[dict] = []
         self._error = ""
         self._adb_path = ""
+        self._version = ""
+        self._installed_as = ""
+        self._hardware_cache: dict[str, str] = {}
         self._updated_at = 0.0
         self._stop = threading.Event()
         self._force = threading.Event()
@@ -183,6 +255,8 @@ class AdbMonitor:
             return {
                 "adb_available": bool(self._adb_path),
                 "adb_path": self._adb_path,
+                "adb_version": self._version,
+                "adb_installed_as": self._installed_as,
                 "devices": list(self._devices),
                 "error": self._error,
                 "updated_at": self._updated_at,
@@ -204,6 +278,31 @@ class AdbMonitor:
                 self._updated_at = time.time()
             return
 
+        if adb != self._adb_path or not self._version:
+            try:
+                version_out = subprocess.run(
+                    [adb, "version"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=5,
+                    creationflags=_CREATE_NO_WINDOW,
+                )
+                version = ""
+                installed_as = ""
+                for line in (version_out.stdout or "").splitlines():
+                    line = line.strip()
+                    if line.startswith("Version "):
+                        version = line.removeprefix("Version ").strip()
+                    elif line.startswith("Installed as "):
+                        installed_as = line.removeprefix("Installed as ").strip()
+                with self._lock:
+                    self._version = version
+                    self._installed_as = installed_as
+            except Exception:
+                log.debug("adb version check failed", exc_info=True)
+
         try:
             completed = subprocess.run(
                 [adb, "devices", "-l"],
@@ -219,7 +318,22 @@ class AdbMonitor:
                 devices: list[dict] = []
                 error = message or f"adb devices 退出码 {completed.returncode}"
             else:
-                devices = [item.public() for item in parse_devices(completed.stdout or "")]
+                raw_devices = parse_devices(completed.stdout or "")
+                devices = [
+                    item.public()
+                    for item in dedupe_devices(adb, raw_devices, self._hardware_cache)
+                ]
+                for item in devices:
+                    if item.get("state") != "device":
+                        continue
+                    host, sep, port = str(item.get("serial", "")).rpartition(":")
+                    if sep and port.isdigit():
+                        wireless_store.remember(
+                            host,
+                            int(port),
+                            str(item.get("hardware_serial") or ""),
+                            str(item.get("model") or ""),
+                        )
                 error = ""
         except subprocess.TimeoutExpired:
             devices = []

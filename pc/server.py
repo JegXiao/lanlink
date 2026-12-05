@@ -26,7 +26,14 @@ import files
 import firewall
 import netinfo
 import notify
-from adb_pair import AdbPairingManager, connect as adb_connect, discover_services, pair_with_code
+from adb_pair import (
+    AdbPairingManager,
+    PortScanManager,
+    connect as adb_connect,
+    discover_services,
+    pair_with_code,
+    repair_wireless,
+)
 from adb_watch import AdbMonitor
 from clipboard import ClipboardWatcher, text_hash
 
@@ -69,6 +76,14 @@ class AdbPairIn(BaseModel):
 class AdbConnectIn(BaseModel):
     host: str
     port: int
+
+
+class AdbPortScanIn(BaseModel):
+    host: str
+
+
+class AdbRepairIn(BaseModel):
+    mode: str
 
 
 class PairIn(BaseModel):
@@ -156,6 +171,8 @@ class AppState:
     started_at: float = field(default_factory=time.time)
     adb_monitor: AdbMonitor = field(default_factory=AdbMonitor)
     adb_pairing: AdbPairingManager | None = None
+    adb_portscan: PortScanManager | None = None
+    adb_keeper: object | None = None
 
 
 def add_history(state: AppState, text: str, origin: str) -> None:
@@ -251,6 +268,7 @@ def state_snapshot(state: AppState) -> dict:
         "received": files.received_files(Path(state.cfg.receive_dir)),
         "wireless_debug": state.adb_monitor.snapshot(),
         "wireless_pairing": state.adb_pairing.snapshot() if state.adb_pairing else {},
+        "wireless_portscan": state.adb_portscan.snapshot() if state.adb_portscan else {},
         "started_at": state.started_at,
     }
 
@@ -395,6 +413,40 @@ def create_app(state: AppState) -> FastAPI:
         require_local(state, request)
         services, error = await asyncio.to_thread(discover_services, 4.0)
         return {"ok": not bool(error), "services": services, "message": error}
+
+    @app.post("/api/adb/portscan/start")
+    async def api_adb_portscan_start(payload: AdbPortScanIn, request: Request):
+        require_local(state, request)
+        if state.adb_portscan is None:
+            raise HTTPException(status_code=503, detail="port scan unavailable")
+        return state.adb_portscan.start(payload.host)
+
+    @app.get("/api/adb/portscan/status")
+    async def api_adb_portscan_status(request: Request):
+        require_local(state, request)
+        if state.adb_portscan is None:
+            return {"status": "idle", "running": False}
+        return state.adb_portscan.snapshot()
+
+    @app.post("/api/adb/portscan/stop")
+    async def api_adb_portscan_stop(request: Request):
+        require_local(state, request)
+        if state.adb_portscan:
+            state.adb_portscan.stop()
+        return {"ok": True}
+
+    @app.post("/api/adb/repair")
+    async def api_adb_repair(payload: AdbRepairIn, request: Request):
+        require_local(state, request)
+        mode = payload.mode.strip().lower()
+        if mode in {"reconnect", "reset"}:
+            if state.adb_pairing:
+                state.adb_pairing.stop()
+            if state.adb_portscan:
+                state.adb_portscan.stop()
+        result = await asyncio.to_thread(repair_wireless, mode)
+        state.adb_monitor.refresh()
+        return result
 
     @app.get("/api/qr.png")
     async def api_qr(request: Request):

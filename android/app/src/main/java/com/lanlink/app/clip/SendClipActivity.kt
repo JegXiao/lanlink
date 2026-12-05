@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.widget.FrameLayout
 import android.widget.Toast
 import com.lanlink.app.LanLinkApp
+import com.lanlink.app.data.ConfigStore
 import com.lanlink.app.net.ConnState
 import com.lanlink.app.service.LanLinkService
 import com.lanlink.app.util.ClipboardUtil
@@ -20,6 +21,12 @@ class SendClipActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(FrameLayout(this))
+        if (!ConfigStore(this).isEnabled()) {
+            handled = true
+            Toast.makeText(this, "LanLink 已关闭，请先在 App 设置中开启", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         LanLinkService.start(this)
     }
 

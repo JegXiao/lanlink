@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.lanlink.app.LanLinkApp
+import com.lanlink.app.data.ConfigStore
 import com.lanlink.app.net.ConnState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,10 @@ class LanLinkService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!ConfigStore(this).isEnabled()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val notification = NotificationHelper.serviceNotification(
             this, "正在连接电脑…", connected = false
         )
@@ -82,7 +87,9 @@ class LanLinkService : Service() {
     }
 
     override fun onDestroy() {
-        app.graph.client.stop()
+        app.graph.client.stop(
+            if (ConfigStore(this).isEnabled()) "已停止" else "已关闭"
+        )
         scope.cancel()
         super.onDestroy()
     }
@@ -91,6 +98,7 @@ class LanLinkService : Service() {
 
     companion object {
         fun start(context: Context) {
+            if (!ConfigStore(context).isEnabled()) return
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, LanLinkService::class.java),

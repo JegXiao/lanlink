@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.lanlink.app.LanLinkApp
 import com.lanlink.app.MainActivity
+import com.lanlink.app.data.ConfigStore
 import com.lanlink.app.net.ConnState
 import com.lanlink.app.service.LanLinkService
 
@@ -15,6 +16,11 @@ class ShareReceiverActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(FrameLayout(this))
+        if (!ConfigStore(this).isEnabled()) {
+            Toast.makeText(this, "LanLink 已关闭，请先在 App 设置中开启", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         try {
             LanLinkService.start(this)
         } catch (_: Exception) {

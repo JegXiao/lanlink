@@ -116,8 +116,12 @@ class LanLinkClient(
     fun currentSettings(): Settings = settings
 
     fun start() {
-        wantConnection = true
         settings = store.load()
+        if (!settings.enabled) {
+            stop("已关闭")
+            return
+        }
+        wantConnection = true
         autoAccept = settings.autoAccept
         _pcName.value = settings.pcName
         if (!settings.paired) {
@@ -130,6 +134,10 @@ class LanLinkClient(
 
     fun reconnect() {
         settings = store.load()
+        if (!settings.enabled) {
+            stop("已关闭")
+            return
+        }
         autoAccept = settings.autoAccept
         _pcName.value = settings.pcName
         backoff = 1_000L
@@ -145,14 +153,31 @@ class LanLinkClient(
         connect()
     }
 
-    fun stop() {
+    fun stop(message: String = "已停止") {
         wantConnection = false
         generation++
         reconnectJob?.cancel()
         socket?.close(1000, null)
         socket = null
         _state.value = ConnState.IDLE
-        _status.value = "已停止"
+        _status.value = message
+    }
+
+    fun repair(clearCache: Boolean) {
+        val enabled = store.isEnabled()
+        stop("正在修复…")
+        _history.value = emptyList()
+        _transfers.value = emptyList()
+        _pending.value = emptyList()
+        lastAppliedHash = ""
+        if (clearCache) {
+            runCatching { context.cacheDir.deleteRecursively() }
+        }
+        if (!enabled) {
+            _status.value = "已关闭"
+            return
+        }
+        reconnect()
     }
 
     fun setAutoAccept(value: Boolean) {
@@ -163,6 +188,12 @@ class LanLinkClient(
     private fun connect() {
         if (!wantConnection) return
         settings = store.load()
+        if (!settings.enabled) {
+            wantConnection = false
+            _state.value = ConnState.IDLE
+            _status.value = "已关闭"
+            return
+        }
         if (!settings.paired) {
             _state.value = ConnState.NOT_PAIRED
             return
@@ -342,6 +373,10 @@ class LanLinkClient(
     }
 
     fun sendClip(text: String, force: Boolean = false) {
+        if (!store.isEnabled()) {
+            toast("LanLink 已关闭，请先在 App 设置中开启")
+            return
+        }
         if (text.isEmpty()) {
             toast("剪贴板为空")
             return
@@ -380,6 +415,10 @@ class LanLinkClient(
     }
 
     fun uploadUri(uri: Uri) {
+        if (!store.isEnabled()) {
+            toast("LanLink 已关闭，请先在 App 设置中开启")
+            return
+        }
         val current = settings
         if (!current.paired) {
             toast("请先配对电脑")

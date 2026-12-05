@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,8 +81,12 @@ import com.lanlink.app.data.Pairing
 import com.lanlink.app.data.Settings
 import com.lanlink.app.data.TransferItem
 import com.lanlink.app.net.ConnState
+import com.lanlink.app.service.LanLinkService
 import com.lanlink.app.ui.theme.LanLinkTheme
 import com.lanlink.app.util.ClipboardUtil
+import com.lanlink.app.util.UpdateChecker
+import com.lanlink.app.util.UpdateInfo
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -287,6 +292,44 @@ fun AppRoot(graph: AppGraph) {
                     onSaveDeviceName = { name ->
                         store.setDeviceName(name)
                         client.reconnect()
+                    },
+                    onSetEnabled = { enabled ->
+                        store.setEnabled(enabled)
+                        if (enabled) {
+                            LanLinkService.start(context)
+                            client.reconnect()
+                        } else {
+                            client.stop("已关闭")
+                            context.stopService(Intent(context, LanLinkService::class.java))
+                        }
+                        refreshSettings()
+                    },
+                    onRepairReconnect = {
+                        if (!store.isEnabled()) {
+                            Toast.makeText(context, "请先开启 LanLink 运行", Toast.LENGTH_SHORT).show()
+                        } else {
+                            client.reconnect()
+                            LanLinkService.start(context)
+                            Toast.makeText(context, "正在重新连接…", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onRepairClear = {
+                        if (!store.isEnabled()) {
+                            Toast.makeText(context, "请先开启 LanLink 运行", Toast.LENGTH_SHORT).show()
+                        } else {
+                            client.repair(clearCache = true)
+                            LanLinkService.start(context)
+                            Toast.makeText(context, "已清理缓存并重连", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onRepairReset = {
+                        if (!store.isEnabled()) {
+                            Toast.makeText(context, "请先开启 LanLink 运行", Toast.LENGTH_SHORT).show()
+                        } else {
+                            client.repair(clearCache = false)
+                            LanLinkService.start(context)
+                            Toast.makeText(context, "已重置连接状态", Toast.LENGTH_SHORT).show()
+                        }
                     },
                 )
             }
@@ -761,8 +804,18 @@ private fun SettingsTab(
     onClearPairing: () -> Unit,
     onSetAutoAccept: (Boolean) -> Unit,
     onSaveDeviceName: (String) -> Unit,
+    onSetEnabled: (Boolean) -> Unit,
+    onRepairReconnect: () -> Unit,
+    onRepairClear: () -> Unit,
+    onRepairReset: () -> Unit,
 ) {
     var deviceName by remember(settings.deviceName) { mutableStateOf(settings.deviceName) }
+    val scope = rememberCoroutineScope()
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateDownloading by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableIntStateOf(0) }
+    var updateStatus by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -770,6 +823,50 @@ private fun SettingsTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Card(colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )) {
+            Row(
+                Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("LanLink 运行", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "关闭后停止后台连接、通知和自动重连；配对与设置保留。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.enabled,
+                    onCheckedChange = onSetEnabled,
+                )
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )) {
+            Column(Modifier.padding(16.dp)) {
+                Text("连接修复", style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "连接不稳定时优先试“断开重连”；仍不行再清缓存或重置连接状态。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onRepairReconnect) { Text("断开重连") }
+                    OutlinedButton(onClick = onRepairClear) { Text("清缓存并重连") }
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onRepairReset) { Text("重置连接状态") }
+            }
+        }
+
         Card(colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )) {
@@ -881,6 +978,91 @@ private fun SettingsTab(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Card(colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )) {
+            Column(Modifier.padding(16.dp)) {
+                Text("版本更新", style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "当前版本 ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        if (updateChecking || updateDownloading) return@Button
+                        updateChecking = true
+                        updateStatus = "正在检查…"
+                        scope.launch {
+                            val result = UpdateChecker.check()
+                            updateChecking = false
+                            updateInfo = result.info
+                            updateStatus = when {
+                                result.error.isNotBlank() -> result.error
+                                result.info != null -> "发现新版本 v${result.info.version}"
+                                result.upToDate -> "已是最新版本（v${result.latestVersion}）"
+                                else -> "检查完成"
+                            }
+                        }
+                    },
+                    enabled = !updateChecking && !updateDownloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (updateChecking) "正在检查…" else "检查新版本")
+                }
+                val info = updateInfo
+                if (info != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = {
+                            if (updateDownloading) return@Button
+                            updateDownloading = true
+                            updateProgress = 0
+                            updateStatus = "正在下载 v${info.version}…"
+                            scope.launch {
+                                try {
+                                    val file = UpdateChecker.download(context, info) { value ->
+                                        scope.launch { updateProgress = value }
+                                    }
+                                    updateStatus = if (BuildConfig.DEBUG) {
+                                        "下载完成。当前是 debug 包；若安装器提示签名不一致，请卸载 debug 包后再安装 release 包。"
+                                    } else {
+                                        "下载完成，正在打开安装器…"
+                                    }
+                                    val error = UpdateChecker.install(context, file)
+                                    if (error != null) updateStatus = error
+                                } catch (e: Exception) {
+                                    updateStatus = "更新失败：${e.message ?: "未知错误"}"
+                                } finally {
+                                    updateDownloading = false
+                                }
+                            }
+                        },
+                        enabled = !updateDownloading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (updateDownloading) "正在下载…" else "下载并安装 v${info.version}")
+                    }
+                    if (updateProgress in 1..99) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { updateProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (updateStatus.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        updateStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         Text(
             "LanLink ${BuildConfig.VERSION_NAME} · 手机→电脑需要一次点击（Android 权限限制）",
             style = MaterialTheme.typography.labelSmall,
@@ -1113,6 +1295,10 @@ private fun SettingsTabPreview() {
             onClearPairing = {},
             onSetAutoAccept = { _ -> },
             onSaveDeviceName = { _ -> },
+            onSetEnabled = { _ -> },
+            onRepairReconnect = {},
+            onRepairClear = {},
+            onRepairReset = {},
         )
     }
 }

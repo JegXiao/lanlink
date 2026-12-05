@@ -141,6 +141,8 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .adb .badge.ok { color: var(--accent-2); }
 .adb .badge.bad { color: var(--danger); }
 .adb .badge.warn { color: #ffc857; }
+.adb .badge.cache { color: var(--muted); }
+#adbPortBar { width: 0; background: var(--accent-2); }
 .dev h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .dev-block + .dev-block {
   border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px;

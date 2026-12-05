@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import ipaddress
 import logging
 import re
+import socket
 import subprocess
 import threading
 import time
@@ -16,6 +18,7 @@ try:
 except ImportError:  # requirements.txt should install it
     ServiceBrowser = ServiceListener = Zeroconf = None  # type: ignore[assignment]
 
+import wireless_store
 from adb_watch import find_adb, parse_devices
 
 log = logging.getLogger("lanlink.adb.pair")
@@ -23,6 +26,7 @@ log = logging.getLogger("lanlink.adb.pair")
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 QR_CHARS = "█▀▄ "
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+FAKE_IP = ipaddress.ip_network("198.18.0.0/15")
 
 
 def _clean_output(text: str) -> str:
@@ -45,8 +49,35 @@ def _valid_target(host: str, port: int) -> tuple[str, str] | None:
         address = ipaddress.ip_address(host)
     except ValueError:
         return None
+    if address.version == 4 and address in FAKE_IP:
+        return None
     target = f"[{host}]:{port}" if address.version == 6 else f"{host}:{port}"
     return host, target
+
+
+def _tcp_open(host: str, port: int, timeout: float = 1.2) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _verify_state(target: str) -> str:
+    code, output = _run_adb(["-s", target, "get-state"], timeout=4)
+    text = _clean_output(output).lower()
+    if code == 0 and "device" in text:
+        return "device"
+    if "offline" in text:
+        return "offline"
+    if "unauthorized" in text:
+        return "unauthorized"
+    return "unknown"
+
+
+def _disconnect(target: str) -> None:
+    # A failed adb connect can leave an "offline" transport behind.
+    _run_adb(["disconnect", target], timeout=5)
 
 
 def _run_adb(args: list[str], timeout: float) -> tuple[int, str]:
@@ -77,19 +108,88 @@ def _connected_serials() -> set[str]:
     return {device.serial for device in parse_devices(output) if device.state == "device"}
 
 
-def connect(host: str, port: int) -> dict:
+def connect(host: str, port: int, timeout: float = 12.0) -> dict:
     parsed = _valid_target(host, port)
     if not parsed:
-        return {"ok": False, "message": "请输入有效的 IP 地址和端口"}
-    _, target = parsed
+        return {
+            "ok": False,
+            "state": "bad_target",
+            "message": "请输入有效的 IP 地址和端口（不能使用 VPN/TUN 的 198.18.x.x）",
+        }
+    host, target = parsed
     if target in _connected_serials():
-        return {"ok": True, "message": "已连接", "target": target}
-    code, output = _run_adb(["connect", target], timeout=12)
+        wireless_store.remember(host, port)
+        return {"ok": True, "state": "device", "message": "已连接", "target": target}
+    if not _tcp_open(host, port):
+        wireless_store.forget(host, port)
+        return {
+            "ok": False,
+            "state": "tcp_closed",
+            "message": f"TCP {host}:{port} 不可达：端口可能已变、无线调试已关闭，或不是本机。",
+            "target": target,
+        }
+
+    code, output = _run_adb(["connect", target], timeout=timeout)
     low = output.lower()
-    ok = code == 0 and ("connected to" in low or "already connected" in low)
+    message = _clean_output(output)
+    if code == 0 and ("connected to" in low or "already connected" in low):
+        state = _verify_state(target)
+        if state == "device":
+            wireless_store.remember(host, port)
+            return {"ok": True, "state": state, "message": message or "连接成功", "target": target}
+        if state == "unauthorized":
+            return {
+                "ok": False,
+                "state": state,
+                "message": "设备未授权：请在手机/平板上点“允许 USB 调试”。",
+                "target": target,
+            }
+        if state == "offline":
+            return {
+                "ok": False,
+                "state": state,
+                "message": "adb 连接为 offline：通常是配对密钥失效，请重新配对。",
+                "target": target,
+            }
+        return {
+            "ok": False,
+            "state": "unverified",
+            "message": message or "adb 握手完成但设备状态未知。",
+            "target": target,
+        }
+
+    if "failed to connect" in low or "cannot connect" in low:
+        _disconnect(target)
+        wireless_store.forget(host, port)
+        return {
+            "ok": False,
+            "state": "pairing_port_or_unpaired",
+            "message": (
+                "TCP 可达，但 adb 握手失败。这个端口很可能是“配对端口”、"
+                "端口属于其他 App，或本机尚未配对；请用配对码配对，或改用无线调试主页面的连接端口。"
+            ),
+            "target": target,
+        }
+    if "offline" in low:
+        return {
+            "ok": False,
+            "state": "offline",
+            "message": "adb 连接为 offline：请重新配对。",
+            "target": target,
+        }
+    if "unauthorized" in low:
+        return {
+            "ok": False,
+            "state": "unauthorized",
+            "message": "设备未授权：请在设备上确认允许调试。",
+            "target": target,
+        }
+    _disconnect(target)
+    wireless_store.forget(host, port)
     return {
-        "ok": ok,
-        "message": _clean_output(output) or ("连接成功" if ok else "连接失败"),
+        "ok": False,
+        "state": "failed",
+        "message": message or "连接失败",
         "target": target,
     }
 
@@ -121,11 +221,14 @@ def _connected_tcp_services() -> list[dict]:
         return []
     services: list[dict] = []
     for device in parse_devices(output):
+        if device.state != "device":
+            continue
         host, sep, port = device.serial.rpartition(":")
         if not sep or not port.isdigit() or not host:
             continue
         try:
-            if ipaddress.ip_address(host).version != 4:
+            address = ipaddress.ip_address(host)
+            if address.version != 4 or address in FAKE_IP:
                 continue
         except ValueError:
             continue
@@ -213,7 +316,45 @@ def discover_services(timeout: float = 4.0) -> tuple[list[dict], str]:
         if key not in known:
             services.append(item)
             known.add(key)
-    services.sort(key=lambda item: (item["kind"] != "connect", item.get("given_name") or item["name"]))
+    for item in services:
+        if item["kind"] == "connect":
+            wireless_store.remember(
+                item["host"],
+                item["port"],
+                item.get("serial", ""),
+                item.get("model", ""),
+                item.get("given_name", ""),
+            )
+    for cached in wireless_store.load_endpoints():
+        host = str(cached.get("host") or "")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            continue
+        if address.version == 4 and address in FAKE_IP:
+            continue
+        key = ("connect", host, int(cached.get("port")))
+        if key in known:
+            continue
+        services.append({
+            "kind": "connect",
+            "name": f"{host}:{cached['port']}",
+            "host": host,
+            "port": int(cached["port"]),
+            "server": "",
+            "model": cached.get("model", ""),
+            "given_name": cached.get("given_name", ""),
+            "serial": cached.get("serial", ""),
+            "api": "",
+            "source": "cache",
+            "cached": True,
+        })
+        known.add(key)
+    services.sort(key=lambda item: (
+        item["kind"] != "connect",
+        bool(item.get("cached")),
+        item.get("given_name") or item["name"],
+    ))
     if not services and error:
         return [], error
     return services, ""
@@ -242,21 +383,57 @@ def _connect_discovered(host: str | None = None) -> list[str]:
     return messages
 
 
+def repair_wireless(mode: str) -> dict:
+    mode = (mode or "").strip().lower()
+    if mode == "cache":
+        wireless_store.clear()
+        return {"ok": True, "message": "已清空无线调试端口缓存"}
+    if mode == "reconnect":
+        code, output = _run_adb(["disconnect"], timeout=10)
+        return {
+            "ok": code == 0,
+            "message": _clean_output(output) or "已断开无线调试，正在重新发现",
+        }
+    if mode == "reset":
+        wireless_store.clear()
+        _run_adb(["disconnect"], timeout=10)
+        kill_code, kill_out = _run_adb(["kill-server"], timeout=10)
+        start_code, start_out = _run_adb(["start-server"], timeout=15)
+        ok = start_code == 0
+        message = "已重置无线调试状态（清缓存、断开无线连接、重启 adb server）"
+        if not ok:
+            message += "；" + (_clean_output(kill_out + " " + start_out) or "adb 重启失败")
+        return {"ok": ok, "message": message}
+    return {"ok": False, "message": "未知的修复操作"}
+
+
 def pair_with_code(host: str, port: int, code: str) -> dict:
     parsed = _valid_target(host, port)
     code = (code or "").strip()
     if not parsed:
-        return {"ok": False, "message": "请输入有效的 IP 地址和端口"}
+        return {
+            "ok": False,
+            "state": "bad_target",
+            "message": "请输入有效的 IP 地址和端口（不能使用 VPN/TUN 的 198.18.x.x）",
+        }
     if not (code.isdigit() and len(code) == 6):
-        return {"ok": False, "message": "配对码必须是 6 位数字"}
-    _, target = parsed
+        return {"ok": False, "state": "bad_code", "message": "配对码必须是 6 位数字"}
+    host, target = parsed
+    if not _tcp_open(host, port):
+        return {
+            "ok": False,
+            "state": "tcp_closed",
+            "message": f"配对端口 {target} 不可达：请确认手机上的“使用配对码配对设备”弹窗仍打开，并核对 IP/端口。",
+            "target": target,
+        }
 
-    rc, output = _run_adb(["pair", target, code], timeout=25)
+    rc, output = _run_adb(["pair", target, code], timeout=30)
     low = output.lower()
     if rc != 0 or "failed" in low or ("paired" not in low and "success" not in low):
         return {
             "ok": False,
-            "message": _clean_output(output) or "配对失败",
+            "state": "pair_failed",
+            "message": _clean_output(output) or "配对失败：请核对 6 位码，并保持配对弹窗打开。",
             "target": target,
         }
 
@@ -264,8 +441,17 @@ def pair_with_code(host: str, port: int, code: str) -> dict:
     if connected:
         message = f"配对成功，已连接 {', '.join(connected)}"
     else:
-        message = "配对成功；如果未自动连接，请在手机无线调试页查看连接端口，或点“扫描局域网”后连接"
-    return {"ok": True, "message": message, "target": target, "connected": connected}
+        message = (
+            "配对成功，但没有自动找到连接端口。请读取手机无线调试主页面的 IP:连接端口，"
+            "手动连接；也可以点“扫描端口”兜底。"
+        )
+    return {
+        "ok": True,
+        "state": "paired",
+        "message": message,
+        "target": target,
+        "connected": connected,
+    }
 
 
 def _render_qr_art(lines: list[str]) -> bytes | None:
@@ -380,7 +566,33 @@ class AdbPairingManager:
             daemon=True,
         )
         self._thread.start()
+        threading.Thread(
+            target=self._watchdog,
+            args=(generation,),
+            name="LanLinkQrWatchdog",
+            daemon=True,
+        ).start()
         return self.snapshot()
+
+    def _watchdog(self, generation: int) -> None:
+        time.sleep(180)
+        with self._lock:
+            if generation != self._generation or self._status not in {"starting", "waiting"}:
+                return
+            proc = self._proc
+            self._generation += 1
+            self._stopped = True
+            self._status = "failed"
+            self._message = "二维码已过期（3 分钟未扫描），请重新生成。"
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
 
     def _read_qr(self, proc: subprocess.Popen, generation: int) -> None:
         qr_lines: list[str] = []
@@ -503,3 +715,224 @@ class AdbPairingManager:
                     proc.kill()
                 except Exception:
                     pass
+
+
+class PortScanManager:
+    """TCP-scan one device IP, then classify open ports with adb connect."""
+
+    def __init__(
+        self,
+        on_changed: Callable[[], None] | None = None,
+        start_port: int = 30000,
+        end_port: int = 61000,
+        concurrency: int = 500,
+        timeout: float = 0.35,
+    ) -> None:
+        self.start_port = start_port
+        self.end_port = end_port
+        self.concurrency = concurrency
+        self.timeout = timeout
+        self._on_changed = on_changed or (lambda: None)
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._generation = 0
+        self._stopped = False
+        self._status = "idle"
+        self._message = ""
+        self._host = ""
+        self._checked = 0
+        self._total = 0
+        self._open_ports: list[int] = []
+        self._results: list[dict] = []
+        self._started_at = 0.0
+
+    def start(self, host: str) -> dict:
+        parsed = _valid_target(host, 1)
+        if not parsed:
+            return {
+                "status": "failed",
+                "message": "请输入有效的局域网 IP（不能使用 VPN/TUN 的 198.18.x.x）",
+            }
+        self.stop()
+        with self._lock:
+            self._generation += 1
+            generation = self._generation
+            self._stopped = False
+            self._status = "running"
+            self._message = "正在扫描端口 30000–61000…"
+            self._host = parsed[0]
+            self._checked = 0
+            self._total = self.end_port - self.start_port + 1
+            self._open_ports = []
+            self._results = []
+            self._started_at = time.time()
+        self._thread = threading.Thread(
+            target=self._run,
+            args=(generation, parsed[0]),
+            name="LanLinkPortScan",
+            daemon=True,
+        )
+        self._thread.start()
+        return self.snapshot()
+
+    def stop(self) -> None:
+        with self._lock:
+            self._generation += 1
+            self._stopped = True
+            if self._status == "running":
+                self._status = "stopped"
+                self._message = "已停止扫描"
+            thread = self._thread
+        if thread and thread.is_alive():
+            # The scan is a daemon thread; its coroutines finish quickly.
+            pass
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            return {
+                "status": self._status,
+                "message": self._message,
+                "host": self._host,
+                "checked": self._checked,
+                "total": self._total,
+                "open_ports": list(self._open_ports),
+                "results": list(self._results),
+                "started_at": self._started_at,
+                "running": self._status == "running",
+            }
+
+    def _run(self, generation: int, host: str) -> None:
+        try:
+            open_ports = asyncio.run(self._scan(host, generation))
+            with self._lock:
+                if generation != self._generation or self._stopped:
+                    return
+                self._open_ports = open_ports
+            results: list[dict] = []
+            connected: list[str] = []
+            for port in open_ports[:20]:
+                with self._lock:
+                    if generation != self._generation or self._stopped:
+                        return
+                result = connect(host, port, timeout=4.5)
+                item = {"port": port, **result}
+                results.append(item)
+                with self._lock:
+                    self._results = list(results)
+                if result.get("ok"):
+                    connected.append(result.get("target") or f"{host}:{port}")
+                    break
+            with self._lock:
+                if generation != self._generation:
+                    return
+                self._status = "done"
+                if connected:
+                    self._message = f"端口扫描成功，已连接 {', '.join(connected)}"
+                elif open_ports:
+                    self._message = (
+                        f"发现 {len(open_ports)} 个开放端口，但没有端口通过 adb 连接；"
+                        "请核对 IP，或重新配对。"
+                    )
+                else:
+                    self._message = "没有发现开放端口；请确认手机与电脑同一局域网、无线调试已开启。"
+            self._on_changed()
+        except Exception as exc:  # noqa: BLE001
+            log.debug("port scan failed", exc_info=True)
+            with self._lock:
+                if generation == self._generation:
+                    self._status = "failed"
+                    self._message = f"端口扫描失败：{exc}"
+
+    async def _scan(self, host: str, generation: int) -> list[int]:
+        sem = asyncio.Semaphore(self.concurrency)
+        open_ports: list[int] = []
+        checked = 0
+
+        async def probe(port: int) -> None:
+            nonlocal checked
+            if generation != self._generation or self._stopped:
+                return
+            async with sem:
+                if generation != self._generation or self._stopped:
+                    return
+                try:
+                    reader, writer = await asyncio.wait_for(
+                        asyncio.open_connection(host, port), self.timeout
+                    )
+                    writer.close()
+                    try:
+                        await writer.wait_closed()
+                    except Exception:
+                        pass
+                    open_ports.append(port)
+                except (OSError, asyncio.TimeoutError):
+                    pass
+                checked += 1
+                if checked % 25 == 0:
+                    with self._lock:
+                        if generation != self._generation or self._stopped:
+                            return
+                        self._checked = checked
+
+        ports = range(self.start_port, self.end_port + 1)
+        await asyncio.gather(*(probe(port) for port in ports))
+        with self._lock:
+            if generation == self._generation:
+                self._checked = checked
+        return sorted(open_ports)
+
+
+class WirelessKeeper:
+    """Retry mDNS/cached endpoints in the background so a stable port
+    eventually reconnects without the user pressing Scan."""
+
+    def __init__(
+        self,
+        on_changed: Callable[[], None] | None = None,
+        interval: float = 30.0,
+    ) -> None:
+        self.interval = interval
+        self._on_changed = on_changed or (lambda: None)
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="LanLinkWirelessKeeper", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                for cached in wireless_store.load_endpoints()[:5]:
+                    if self._stop.is_set():
+                        return
+                    result = connect(cached["host"], cached["port"])
+                    if result.get("ok"):
+                        self._on_changed()
+                services, _ = discover_services(3.0)
+                connected = _connected_serials()
+                for item in services:
+                    if self._stop.is_set():
+                        return
+                    if item["kind"] != "connect" or item.get("cached"):
+                        continue
+                    target = f"{item['host']}:{item['port']}"
+                    if target in connected:
+                        continue
+                    serial = item.get("serial") or ""
+                    if serial and any(serial in existing for existing in connected):
+                        continue
+                    result = connect(item["host"], item["port"])
+                    if result.get("ok"):
+                        connected = _connected_serials()
+                        self._on_changed()
+            except Exception:
+                log.debug("wireless keeper failed", exc_info=True)
+            self._stop.wait(self.interval)

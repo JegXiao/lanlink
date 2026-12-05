@@ -9,6 +9,7 @@ data class Settings(
     val deviceName: String = "Android",
     val autoAccept: Boolean = true,
     val saveTreeUri: String = "",
+    val enabled: Boolean = true,
 ) {
     val paired: Boolean get() = host.isNotBlank() && token.isNotBlank()
 }
